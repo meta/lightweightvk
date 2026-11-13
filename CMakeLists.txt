@@ -5,7 +5,13 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-cmake_minimum_required(VERSION 3.22)
+# LVKLibrary and LVKVulkan depend on each other, so CMake repeats them on link lines. Let CMake 3.29+ de-duplicate libraries
+# for linkers that rescan archives (Apple ld warns "ignoring duplicate libraries"). Set as defaults before any
+# cmake_minimum_required() so that every subdirectory picks them up.
+set(CMAKE_POLICY_DEFAULT_CMP0156 NEW)
+set(CMAKE_POLICY_DEFAULT_CMP0179 NEW)
+
+cmake_minimum_required(VERSION 3.27)
 
 include(CMakeDependentOption)
 
@@ -39,7 +45,9 @@ option(LVK_IMPLOT_EXTERNAL         "Use external ImPlot library"             OFF
 option(LVK_GLSLANG_EXTERNAL        "Use external glslang and SPIRV-Tools"    OFF)
 option(LVK_SPIRV_REFLECT_EXTERNAL  "Use external SPIRV-Reflect library"      OFF)
 option(LVK_ENABLE_LONG_PATHS_WIN32 "Enable long paths on Windows"            ON)
-option(LVK_WITH_ML_EMULATION_LAYER "Build the Arm ML Emulation Layer for Vulkan (VK_ARM_tensors/VK_ARM_data_graph)" OFF)
+option(LVK_WITH_TENSORS            "Enable VGF models for VK_ARM_data_graph" OFF)
+option(LVK_WITH_ML_EMULATION_LAYER "Build the Arm ML Emulation Layer (VK_ARM_tensors/VK_ARM_data_graph)" OFF)
+option(LVK_ANDROID_OBB_CONTENT     "Pack the sample content into an OBB for every generated Android demo" OFF)
 
 set(LVK_PROJECT_ROOT_PATH "" CACHE STRING "Absolute project root path (empty = auto-detect) - for monorepo")
 
@@ -125,12 +133,14 @@ message(STATUS "LVK_IMPLOT_EXTERNAL         = ${LVK_IMPLOT_EXTERNAL}")
 message(STATUS "LVK_GLSLANG_EXTERNAL        = ${LVK_GLSLANG_EXTERNAL}")
 message(STATUS "LVK_SPIRV_REFLECT_EXTERNAL  = ${LVK_SPIRV_REFLECT_EXTERNAL}")
 message(STATUS "LVK_ENABLE_LONG_PATHS_WIN32 = ${LVK_ENABLE_LONG_PATHS_WIN32}")
+message(STATUS "LVK_WITH_TENSORS            = ${LVK_WITH_TENSORS}")
 message(STATUS "LVK_WITH_ML_EMULATION_LAYER = ${LVK_WITH_ML_EMULATION_LAYER}")
 # cmake-format: on
 
 # cmake-format: off
 if(LVK_WITH_SAMPLES_ANDROID)
   message(STATUS "LVK_ANDROID_ABI             = ${LVK_ANDROID_ABI}")
+  message(STATUS "LVK_ANDROID_OBB_CONTENT     = ${LVK_ANDROID_OBB_CONTENT}")
   message(STATUS "LVK_WITH_ANDROID_VALIDATION = ${LVK_WITH_ANDROID_VALIDATION}")
 endif()
 # cmake-format: on
@@ -164,6 +174,11 @@ if(LVK_DEPLOY_DEPS)
     set(ENV{LVK_WITH_SLANG} "ON")
   else()
     set(ENV{LVK_WITH_SLANG} "OFF")
+  endif()
+  if(LVK_WITH_TENSORS)
+    set(ENV{LVK_WITH_TENSORS} "ON")
+  else()
+    set(ENV{LVK_WITH_TENSORS} "OFF")
   endif()
   if(LVK_WITH_ML_EMULATION_LAYER)
     set(ENV{LVK_WITH_ML_EMULATION_LAYER} "ON")
@@ -284,10 +299,35 @@ if(LVK_WITH_MINILOG)
 endif()
 target_include_directories(LVKLibrary PUBLIC "third-party/deps/src")
 
+set(LVK_DEPS_SRC_DIR "${LVK_ROOT_DIR}/third-party/deps/src")
+set(LVK_ML_SDK_DIR "${LVK_DEPS_SRC_DIR}/ml-sdk")
+
+if(LVK_WITH_TENSORS)
+  # cmake-format: off
+  set(FLATBUFFERS_PATH "${LVK_ML_SDK_DIR}/flatbuffers" CACHE PATH "" FORCE)
+  set(ML_SDK_VGF_LIB_BUILD_TOOLS  OFF CACHE BOOL "" FORCE)
+  set(ML_SDK_VGF_LIB_BUILD_TESTS  OFF CACHE BOOL "" FORCE)
+  set(ML_SDK_VGF_LIB_BUILD_PYLIB  OFF CACHE BOOL "" FORCE)
+  set(ML_SDK_VGF_LIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+  # cmake-format: on
+  if(NOT EXISTS "${LVK_ML_SDK_DIR}/vgf-library")
+    message(FATAL_ERROR "${LVK_ML_SDK_DIR}/vgf-library is missing. Run `deploy_deps.py` first, or set LVK_WITH_TENSORS=OFF.")
+  endif()
+  add_subdirectory("${LVK_ML_SDK_DIR}/vgf-library" vgf-library EXCLUDE_FROM_ALL)
+  # LVK's DEBUG macro clashes with `LogLevel::DEBUG`
+  get_target_property(LVK_VGF_COMPILE_OPTIONS vgf COMPILE_OPTIONS)
+  list(REMOVE_ITEM LVK_VGF_COMPILE_OPTIONS "$<$<CONFIG:DEBUG>:-DDEBUG>")
+  set_target_properties(vgf PROPERTIES COMPILE_OPTIONS "${LVK_VGF_COMPILE_OPTIONS}")
+  foreach(target vgf vgf-utils vgf_samples vgf_schema flatbuffers flatc)
+    if(TARGET ${target})
+      lvk_set_folder(${target} "third-party/ml-sdk")
+    endif()
+  endforeach()
+  target_link_libraries(LVKLibrary PRIVATE vgf)
+endif()
+
 if(LVK_WITH_ML_EMULATION_LAYER AND NOT ANDROID)
   include(ExternalProject)
-  set(LVK_DEPS_SRC_DIR "${LVK_ROOT_DIR}/third-party/deps/src")
-  set(LVK_ML_SDK_DIR "${LVK_DEPS_SRC_DIR}/ml-sdk")
   set(LVK_ML_EMULATION_LAYER_PREFIX "${CMAKE_BINARY_DIR}/ml-emulation-layer")
   find_program(LVK_GLSLANG_EXECUTABLE NAMES glslang glslangValidator HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin")
   # glslang, SPIRV-Headers, SPIRV-Tools and Vulkan-Headers are shared with LVK
@@ -447,6 +487,14 @@ if(LVK_WITH_SAMPLES)
   # cmake-format: on
   add_subdirectory(third-party/deps/src/ldrutils)
   lvk_set_folder(LUtils "third-party")
+  # LIBKTX needs bash: find the one from Git for Windows, wherever it is installed
+  if(CMAKE_HOST_WIN32)
+    find_package(Git QUIET)
+    if(GIT_EXECUTABLE)
+      get_filename_component(LVK_GIT_DIR "${GIT_EXECUTABLE}" DIRECTORY)
+      find_program(BASH_EXECUTABLE bash HINTS "${LVK_GIT_DIR}/../bin" "${LVK_GIT_DIR}/../../bin" NO_DEFAULT_PATH)
+    endif()
+  endif()
   add_subdirectory(third-party/deps/src/ktx-software/lib)
   # patch LIBKTX: this file interferes with normal Vulkan headers
   list(REMOVE_ITEM LIBKTX_MAIN_SRC "../external/dfdutils/vulkan/vulkan_core.h")

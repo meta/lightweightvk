@@ -28,7 +28,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/KhronosGroup/SPIRV-Tools.git",
-        "revision": "v2026.3"
+        "revision": "v2026.4"
     }
 },
 {
@@ -60,7 +60,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/libsdl-org/SDL",
-        "revision": "release-3.4.16"
+        "revision": "release-3.4.20"
     }
 },
 {
@@ -140,7 +140,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/KhronosGroup/OpenXR-SDK.git",
-        "revision": "release-1.1.63"
+        "revision": "release-1.1.65"
     }
 },
 {
@@ -281,6 +281,26 @@
         "type": "git",
         "url": "https://github.com/corporateshark/lightweightvk_screenshot_tests",
         "revision": "74cc705c229df17b17a5b893d10a03febcef442b",
+        "recursive": false
+    }
+},
+{
+    "name": "ml-sdk/vgf-library",
+    "predicate": "os.environ.get('LVK_WITH_TENSORS') == 'ON'",
+    "source": {
+        "type": "git",
+        "url": "https://github.com/arm/ai-ml-sdk-vgf-library.git",
+        "revision": "v0.10.0",
+        "recursive": false
+    }
+},
+{
+    "name": "ml-sdk/flatbuffers",
+    "predicate": "os.environ.get('LVK_WITH_TENSORS') == 'ON'",
+    "source": {
+        "type": "git",
+        "url": "https://github.com/google/flatbuffers.git",
+        "revision": "v25.2.10",
         "recursive": false
     }
 },

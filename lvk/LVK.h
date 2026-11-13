@@ -122,6 +122,8 @@ using BufferHandle = ldr::Handle<struct Buffer>;
 using TextureHandle = ldr::Handle<struct Texture>;
 using QueryPoolHandle = ldr::Handle<struct QueryPool>;
 using AccelStructHandle = ldr::Handle<struct AccelerationStructure>;
+using TensorHandle = ldr::Handle<struct Tensor>;
+using DataGraphPipelineHandle = ldr::Handle<struct DataGraphPipeline>;
 
 // forward declarations to access incomplete type IContext
 void destroy(lvk::IContext* ctx, lvk::ComputePipelineHandle handle);
@@ -133,6 +135,8 @@ void destroy(lvk::IContext* ctx, lvk::BufferHandle handle);
 void destroy(lvk::IContext* ctx, lvk::TextureHandle handle);
 void destroy(lvk::IContext* ctx, lvk::QueryPoolHandle handle);
 void destroy(lvk::IContext* ctx, lvk::AccelStructHandle handle);
+void destroy(lvk::IContext* ctx, lvk::TensorHandle handle);
+void destroy(lvk::IContext* ctx, lvk::DataGraphPipelineHandle handle);
 
 template<typename HandleType>
 class Holder final {
@@ -612,8 +616,12 @@ enum Format : uint8_t {
   Format_ETC2_RGB8,
   Format_ETC2_SRGB8,
   Format_EAC_RG11,
+  Format_BC1_RGB,
+  Format_BC1_SRGB,
   Format_BC1_RGBA,
   Format_BC1_SRGBA,
+  Format_BC2_RGBA,
+  Format_BC2_SRGBA,
   Format_BC3_RGBA,
   Format_BC3_SRGBA,
   Format_BC4_R,
@@ -957,6 +965,7 @@ enum TextureUsageBits : uint8_t {
   TextureUsageBits_InputAttachment = 1 << 3,
   TextureUsageBits_FragmentDensityMap = 1 << 4,
   TextureUsageBits_ShadingRateAttachment = 1 << 5,
+  TextureUsageBits_TensorAliasing = 1 << 6,
 };
 
 using TextureUsageFlags = uint8_t;
@@ -1176,6 +1185,65 @@ struct AccelStructDesc {
   const char* debugName = "";
 };
 
+enum { LVK_MAX_TENSOR_RANK = 6 };
+enum { LVK_MAX_DATA_GRAPH_TENSORS = 16 };
+enum { LVK_MAX_DATA_GRAPH_TENSOR_SETS = 8 };
+
+enum TensorUsageBits : uint8_t {
+  TensorUsageBits_TransferSrc = 1 << 0,
+  TensorUsageBits_TransferDst = 1 << 1,
+  TensorUsageBits_ImageAliasing = 1 << 2,
+  TensorUsageBits_DataGraph = 1 << 3,
+};
+
+using TensorUsageFlags = uint8_t;
+
+enum TensorTiling : uint8_t {
+  TensorTiling_Optimal = 0,
+  TensorTiling_Linear,
+};
+
+struct TensorDesc {
+  Format format = Format_Invalid;
+  uint32_t rank = 0;
+  int64_t dimensions[LVK_MAX_TENSOR_RANK] = {};
+  int64_t strides[LVK_MAX_TENSOR_RANK] = {};
+  TensorTiling tiling = TensorTiling_Optimal;
+  TensorUsageFlags usage = TensorUsageBits_DataGraph;
+  StorageType storage = StorageType_Device;
+  const void* data = nullptr;
+  const char* debugName = "";
+};
+
+struct TensorProperties {
+  uint32_t maxTensorDimensionCount = 0;
+  uint64_t maxTensorElements = 0;
+  uint64_t maxPerDimensionTensorElements = 0;
+  int64_t maxTensorStride = 0;
+  uint64_t maxTensorSize = 0;
+  bool tensorNonPacked = false;
+};
+
+[[nodiscard]] uint64_t getTensorNumElements(const TensorDesc& desc);
+[[nodiscard]] uint64_t getTensorDataSize(const TensorDesc& desc);
+
+struct DataGraphConstant final {
+  uint32_t id = 0;
+  Format format = Format_Invalid;
+  uint32_t rank = 0;
+  int64_t dimensions[LVK_MAX_TENSOR_RANK] = {};
+  const void* data = nullptr;
+};
+
+struct DataGraphPipelineDesc final {
+  ShaderModuleHandle smGraph;
+  const char* entryPoint = "main";
+  ldr::Span<const TensorDesc> inputs = {};
+  ldr::Span<const TensorDesc> outputs = {};
+  ldr::Span<const DataGraphConstant> constants = {};
+  const char* debugName = "";
+};
+
 struct SubmitHandle {
   union {
     struct {
@@ -1199,6 +1267,7 @@ struct Dependencies {
   ldr::Span<TextureHandle> storageImages = {};
   ldr::Span<BufferHandle> buffers = {};
   ldr::Span<TextureHandle> inputAttachments = {};
+  ldr::Span<TensorHandle> tensors = {};
   // Cross-queue waits only: dependencies on work submitted to the *other* queue. Same-queue ordering is already
   // guaranteed automatically (by barriers within a command buffer and by the intra-queue chain between submits).
   ldr::Span<SubmitHandle> waitCompute = {}; // async-compute work a graphics submit must wait for
@@ -1324,6 +1393,12 @@ class ICommandBuffer {
   virtual void cmdUpdateTLAS(AccelStructHandle handle, BufferHandle instancesBuffer) = 0;
   virtual void cmdUpdateBLAS(const ldr::Span<AccelStructHandle>& handles) = 0;
 
+  virtual void cmdCopyTensor(TensorHandle src, TensorHandle dst) = 0;
+  virtual void cmdDispatchDataGraph(DataGraphPipelineHandle handle,
+                                    const ldr::Span<const TensorHandle>& inputs,
+                                    const ldr::Span<const TensorHandle>& outputs,
+                                    const Dependencies& deps = {}) = 0;
+
 #if defined(LVK_WITH_RAW_VULKAN)
   virtual operator VkCommandBuffer() const = 0;
 #endif // defined(LVK_WITH_RAW_VULKAN)
@@ -1369,6 +1444,21 @@ class IContext {
 
   [[nodiscard]] virtual Holder<AccelStructHandle> createAccelerationStructure(const AccelStructDesc& desc, Result* outResult = nullptr) = 0;
 
+  [[nodiscard]] virtual Holder<TensorHandle> createTensor(const TensorDesc& desc,
+                                                          const char* debugName = nullptr,
+                                                          Result* outResult = nullptr) = 0;
+  [[nodiscard]] virtual Holder<TensorHandle> createTensorBufferAliasing(BufferHandle buffer,
+                                                                        uint64_t bufferOffset,
+                                                                        const TensorDesc& desc,
+                                                                        const char* debugName = nullptr,
+                                                                        Result* outResult = nullptr) = 0;
+  [[nodiscard]] virtual Holder<TensorHandle> createTensorTextureAliasing(TextureHandle texture,
+                                                                         const TensorDesc& desc,
+                                                                         const char* debugName = nullptr,
+                                                                         Result* outResult = nullptr) = 0;
+  [[nodiscard]] virtual Holder<DataGraphPipelineHandle> createDataGraphPipeline(const DataGraphPipelineDesc& desc,
+                                                                                Result* outResult = nullptr) = 0;
+
   virtual void destroy(ComputePipelineHandle handle) = 0;
   virtual void destroy(RenderPipelineHandle handle) = 0;
   virtual void destroy(RayTracingPipelineHandle) = 0;
@@ -1378,6 +1468,8 @@ class IContext {
   virtual void destroy(TextureHandle handle) = 0;
   virtual void destroy(QueryPoolHandle handle) = 0;
   virtual void destroy(AccelStructHandle handle) = 0;
+  virtual void destroy(TensorHandle handle) = 0;
+  virtual void destroy(DataGraphPipelineHandle handle) = 0;
   virtual void destroy(Framebuffer& fb) = 0;
 
   [[nodiscard]] virtual uint64_t gpuAddress(AccelStructHandle handle) const = 0;
@@ -1394,6 +1486,13 @@ class IContext {
   virtual void flushMappedMemory(BufferHandle handle, size_t offset, size_t size) const = 0;
   virtual void invalidateMappedMemory(BufferHandle handle, size_t offset, size_t size) const = 0;
   [[nodiscard]] virtual uint32_t getMaxStorageBufferRange() const = 0;
+#pragma endregion
+
+#pragma region Tensor functions (VK_ARM_tensors)
+  virtual Result upload(TensorHandle handle, const void* data, size_t size, size_t offset = 0) = 0;
+  virtual Result download(TensorHandle handle, void* data, size_t size, size_t offset = 0) = 0;
+  [[nodiscard]] virtual uint8_t* getMappedPtr(TensorHandle handle) const = 0;
+  [[nodiscard]] virtual TensorDesc getTensorDesc(TensorHandle handle) const = 0;
 #pragma endregion
 
 #pragma region Texture functions
@@ -1440,15 +1539,14 @@ class IContext {
   virtual bool supportsTextureFormat(Format format, TextureUsageFlags usageFlags = TextureUsageBits_Sampled) const = 0;
   virtual bool supportsTensorsARM() const = 0;
   virtual bool supportsDataGraphARM() const = 0;
+  [[nodiscard]] virtual TensorProperties getTensorProperties() const = 0;
+  [[nodiscard]] virtual TensorUsageFlags getTensorFormatSupport(Format format, TensorTiling tiling) const = 0;
 
   // the maximum number of views in a multiview render pass, i.e. 1 unless multiview is supported
   [[nodiscard]] virtual uint32_t getMultiviewMaxViewCount() const = 0;
   [[nodiscard]] virtual uint32_t getMultiviewMaxMeshViewCount() const = 0;
 
-  // copies the pipeline cache (render, compute and ray tracing pipelines) to `outData` and returns the number of bytes written; with
-  // `outData == nullptr` returns the size needed. An app can save these bytes and pass them to ContextConfig::pipelineCacheData on the
-  // next run, so pipelines are not compiled again
-  [[nodiscard]] virtual size_t getPipelineCacheData(void* outData, size_t dataSize) const = 0;
+  [[nodiscard]] virtual size_t getPipelineCacheData(void* outData, size_t dataSize) const = 0; // nullptr `outData` -> required size
 
 #pragma region Performance queries
   virtual double getTimestampPeriodToMs() const = 0;
@@ -1494,8 +1592,7 @@ struct ContextConfig {
   lvk::ColorSpace swapchainRequestedColorSpace = lvk::ColorSpace_SRGB_NONLINEAR;
   bool swapchainUseSurfacePreTransform = false; // apps should rotate their own output based on getSwapchainSurfaceTransform()
   // owned by the application - should be alive until createVulkanContextWithSwapchain() returns
-  // (e.g. the bytes IContext::getPipelineCacheData() returned on the previous run)
-  const void* pipelineCacheData = nullptr;
+  const void* pipelineCacheData = nullptr; // see IContext::getPipelineCacheData()
   size_t pipelineCacheDataSize = 0;
   uint32_t maxRayRecursionDepth = 0; // default for ray tracing pipelines (clamped to the device limit); 0 = device maximum
   // Define preferred present modes, the first available present mode will  be used. PresentMode_FIFO is always available

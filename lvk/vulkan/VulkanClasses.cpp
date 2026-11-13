@@ -2611,6 +2611,10 @@ void lvk::CommandBuffer::cmdDispatch(const Dimensions& groupCount, const Depende
                       VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                   VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
   }
+  tensorBarriers(deps.tensors,
+                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
+                     VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
 
   vkCmdDispatch(wrapper_->cmdBuf_, groupCount.width, groupCount.height, groupCount.depth);
 }
@@ -2634,6 +2638,10 @@ void lvk::CommandBuffer::cmdDispatchIndirect(BufferHandle indirectBuffer, size_t
                       VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                   VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
   }
+  tensorBarriers(deps.tensors,
+                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
+                     VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
 
   const lvk::VulkanBuffer* indBuf = ctx_->buffersPool_.get(indirectBuffer);
 
@@ -2780,6 +2788,9 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
     }
     bufferBarrier(deps.buffers[i], VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, dstStageFlags);
   }
+  tensorBarriers(deps.tensors,
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
+                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT);
 
   const uint32_t numFbColorAttachments = fb.getNumColorAttachments();
 
@@ -3540,6 +3551,9 @@ void lvk::CommandBuffer::cmdTraceRays(uint32_t width, uint32_t height, uint32_t 
                   VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                   VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR);
   }
+  tensorBarriers(deps.tensors,
+                 VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
+                 VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR);
 
   vkCmdTraceRaysKHR(
       wrapper_->cmdBuf_, &rtps->sbtEntryRayGen, &rtps->sbtEntryMiss, &rtps->sbtEntryHit, &rtps->sbtEntryCallable, width, height, depth);
@@ -3895,11 +3909,16 @@ void lvk::CommandBuffer::cmdUpdateTLAS(AccelStructHandle handle, BufferHandle in
 
   const VkAccelerationStructureBuildRangeInfoKHR* accelerationBuildStructureRangeInfos[] = {&as->buildRangeInfo};
 
+  const VkPipelineStageFlags2 readStages =
+      VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+      (ctx_->has_EXT_mesh_shader_ ? VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT | VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT : 0) |
+      (ctx_->has_KHR_ray_tracing_pipeline_ ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR : 0);
+
   {
     const VkBufferMemoryBarrier2 barriers[] = {
         {
             .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-            .srcStageMask = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+            .srcStageMask = readStages,
             .srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT,
             .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
             .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
@@ -3929,7 +3948,7 @@ void lvk::CommandBuffer::cmdUpdateTLAS(AccelStructHandle handle, BufferHandle in
         .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
         .srcStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
         .srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-        .dstStageMask = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+        .dstStageMask = readStages,
         .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT,
         .buffer = getVkBuffer(ctx_, handle),
         .offset = 0,
@@ -3975,11 +3994,15 @@ void lvk::CommandBuffer::cmdUpdateBLAS(const ldr::Span<AccelStructHandle>& handl
     ranges.push_back(&as->buildRangeInfo);
   }
 
+  const VkPipelineStageFlags2 readStages =
+      VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+      (ctx_->has_EXT_mesh_shader_ ? VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT | VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT : 0) |
+      (ctx_->has_KHR_ray_tracing_pipeline_ ? VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR : 0);
+
   {
     const VkMemoryBarrier2 barrier = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-        .srcStageMask =
-            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+        .srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT | readStages,
         .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT | VK_ACCESS_2_MEMORY_READ_BIT,
         .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
         .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
@@ -3995,7 +4018,7 @@ void lvk::CommandBuffer::cmdUpdateBLAS(const ldr::Span<AccelStructHandle>& handl
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
         .srcStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
         .srcAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-        .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+        .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | readStages,
         .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT,
     };
     const VkDependencyInfo dependencyInfo{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &barrier};
@@ -4806,6 +4829,12 @@ lvk::VulkanContext::~VulkanContext() {
   if (buffersPool_.numObjects()) {
     LLOGW("Leaked %u buffers\n", buffersPool_.numObjects());
   }
+  if (tensorsPool_.numObjects()) {
+    LLOGW("Leaked %u tensors\n", tensorsPool_.numObjects());
+  }
+  if (dataGraphPipelinesPool_.numObjects()) {
+    LLOGW("Leaked %u data graph pipelines\n", dataGraphPipelinesPool_.numObjects());
+  }
 
   // manually destroy the dummy sampler
   vkDestroySampler(vkDevice_, samplersPool_.objects_.front(), nullptr);
@@ -4814,6 +4843,8 @@ lvk::VulkanContext::~VulkanContext() {
   renderPipelinesPool_.clear();
   shaderModulesPool_.clear();
   texturesPool_.clear();
+  tensorsPool_.clear();
+  dataGraphPipelinesPool_.clear();
 
   immediateCompute_.reset(nullptr);
   immediate_.reset(nullptr);
@@ -5265,6 +5296,14 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
     // For now, always set this flag so we can read it back
     usageFlags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
   }
+  const bool isTensorAliasing = (desc.usage & lvk::TextureUsageBits_TensorAliasing) != 0;
+  if (isTensorAliasing) {
+    if (!LVK_VERIFY(has_ARM_tensors_)) {
+      Result::setResult(outResult, Result::Code::RuntimeError, "VK_ARM_tensors is not supported (see supportsTensorsARM())");
+      return {};
+    }
+    usageFlags |= VK_IMAGE_USAGE_TENSOR_ALIASING_BIT_ARM;
+  }
 
   LVK_ASSERT_MSG(usageFlags != 0, "Invalid usage flags");
 
@@ -5341,7 +5380,7 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
   LVK_ASSERT(vkExtent.depth > 0);
 
   // add VK_IMAGE_USAGE_HOST_TRANSFER_BIT to eligible single-plane images to enable the staging-free imageData2D() path
-  if (desc.storage != lvk::StorageType_Memoryless && lvk::getNumImagePlanes(desc.format) == 1) {
+  if (desc.storage != lvk::StorageType_Memoryless && lvk::getNumImagePlanes(desc.format) == 1 && !isTensorAliasing) {
     const VkImageCreateInfo hostCopyProbe = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .flags = vkCreateFlags,
@@ -5426,8 +5465,10 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
     const bool isDeviceOnly = (memFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) && !(memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
     // VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE requires the host-access flag to land in host-visible memory so vmaMapMemory() below works
     const VmaAllocationCreateInfo vmaAllocInfo = {
-        .flags = memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
-                                                                : VmaAllocationCreateFlags{0},
+        // aliasing memory must not be a dedicated allocation, which VMA could otherwise make for large images
+        .flags =
+            (memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT : VmaAllocationCreateFlags{0}) |
+            (isTensorAliasing ? VMA_ALLOCATION_CREATE_CAN_ALIAS_BIT : VmaAllocationCreateFlags{0}),
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         .requiredFlags = isDeviceOnly ? VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) : VkMemoryPropertyFlags{0},
     };
@@ -6859,6 +6900,11 @@ void lvk::VulkanContext::destroy(BufferHandle handle) {
     return;
   }
 
+  for (const lvk::VulkanTensor& tensor : tensorsPool_.objects_) {
+    LVK_ASSERT_MSG(!tensor.vkTensor_ || tensor.aliasBuffer_ != handle,
+                   "A tensor aliasing this buffer is bound to its memory and has to be destroyed first");
+  }
+
   if (LVK_VULKAN_USE_VMA) {
     if (buf->mappedPtr_) {
       vmaUnmapMemory(static_cast<VmaAllocator>(getVmaAllocator()), buf->vmaAllocation_);
@@ -6923,6 +6969,11 @@ void lvk::VulkanContext::destroy(lvk::TextureHandle handle) {
       deferredTask(
           std::packaged_task<void()>([device = getVkDevice(), imageView = v]() { vkDestroyImageView(device, imageView, nullptr); }));
     }
+  }
+
+  for (const lvk::VulkanTensor& tensor : tensorsPool_.objects_) {
+    LVK_ASSERT_MSG(!tensor.vkTensor_ || tensor.aliasTexture_ != handle,
+                   "A tensor aliasing this texture is bound to its memory and has to be destroyed first");
   }
 
   if (!tex->isOwningVkImage_) {
@@ -7744,12 +7795,26 @@ lvk::AccelStructSizes lvk::VulkanContext::getAccelStructSizes(const AccelStructD
 lvk::Result lvk::VulkanContext::createInstance() {
   vkInstance_ = VK_NULL_HANDLE;
 
-  // check if we have validation layers in the system
+  // check if we have validation layers and the requested custom layers in the system
   {
     uint32_t numLayerProperties = 0;
     vkEnumerateInstanceLayerProperties(&numLayerProperties, nullptr);
     std::vector<VkLayerProperties> layerProperties(numLayerProperties);
     vkEnumerateInstanceLayerProperties(&numLayerProperties, layerProperties.data());
+
+    for (const char*& layer : config_.layers) {
+      if (!layer) {
+        continue;
+      }
+      bool isAvailable = false;
+      for (const VkLayerProperties& props : layerProperties) {
+        isAvailable = isAvailable || !std::strcmp(props.layerName, layer);
+      }
+      if (!isAvailable) {
+        LLOGW("Layer `%s` is not available\n", layer);
+        layer = nullptr;
+      }
+    }
 
     [this, &layerProperties]() -> void {
       for (const VkLayerProperties& props : layerProperties) {
@@ -7769,6 +7834,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
   for (const char* layer : config_.layers) {
     if (layer) {
       enabledLayers.push_back(layer);
+      hasMLEmulationLayer_ = hasMLEmulationLayer_ || !std::strncmp(layer, "VK_LAYER_ML_", 12);
     }
   }
   if (config_.enableValidation) {
@@ -7939,7 +8005,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
       .flags = hasPortabilityEnumeration ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0u,
       .pApplicationInfo = &appInfo,
       .enabledLayerCount = static_cast<uint32_t>(enabledLayers.size()),
-      .ppEnabledLayerNames = enabledLayers.data(),
+      .ppEnabledLayerNames = enabledLayers.empty() ? nullptr : enabledLayers.data(),
       .enabledExtensionCount = static_cast<uint32_t>(enabledInstanceExtensionNames_.size()),
       .ppEnabledExtensionNames = enabledInstanceExtensionNames_.data(),
   };
@@ -8432,6 +8498,10 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
     vkDataGraphFeatures_.pNext = vkFeatures10_.pNext;
     vkFeatures10_.pNext = &vkDataGraphFeatures_;
   }
+  if (hasExtension(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME, allDeviceExtensions)) {
+    vkComputeShaderDerivativesFeatures_.pNext = vkFeatures10_.pNext;
+    vkFeatures10_.pNext = &vkComputeShaderDerivativesFeatures_;
+  }
   if (hasExtension(VK_KHR_OPACITY_MICROMAP_EXTENSION_NAME, allDeviceExtensions)) {
     addNextPhysicalDeviceProperties(&opacityMicromapProperties_);
   }
@@ -8577,6 +8647,7 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
       .drawIndirectCount = vkFeatures12_.drawIndirectCount, // enable if supported
       .storageBuffer8BitAccess = VK_TRUE,
       .uniformAndStorageBuffer8BitAccess = vkFeatures12_.uniformAndStorageBuffer8BitAccess, // enable if supported
+      .storagePushConstant8 = vkFeatures12_.storagePushConstant8, // enable if supported
       .shaderBufferInt64Atomics = vkFeatures12_.shaderBufferInt64Atomics, // enable if supported
       .shaderSharedInt64Atomics = vkFeatures12_.shaderSharedInt64Atomics, // enable if supported
       .shaderFloat16 = VK_TRUE,
@@ -8659,16 +8730,17 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
   VkPhysicalDeviceTensorFeaturesARM tensorFeatures = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TENSOR_FEATURES_ARM,
       .tensorNonPacked = vkTensorFeatures_.tensorNonPacked,
-      .shaderTensorAccess = VK_TRUE,
-      .shaderStorageTensorArrayDynamicIndexing = VK_TRUE,
-      .shaderStorageTensorArrayNonUniformIndexing = vkTensorFeatures_.shaderStorageTensorArrayNonUniformIndexing,
-      .descriptorBindingStorageTensorUpdateAfterBind = VK_TRUE,
       .tensors = VK_TRUE,
   };
   VkPhysicalDeviceDataGraphFeaturesARM dataGraphFeatures = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DATA_GRAPH_FEATURES_ARM,
       .dataGraph = VK_TRUE,
       .dataGraphShaderModule = VK_TRUE,
+  };
+  VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeShaderDerivativesFeatures = {
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR,
+      .computeDerivativeGroupQuads = vkComputeShaderDerivativesFeatures_.computeDerivativeGroupQuads,
+      .computeDerivativeGroupLinear = vkComputeShaderDerivativesFeatures_.computeDerivativeGroupLinear,
   };
   VkPhysicalDeviceRayTracingInvocationReorderFeaturesEXT rayTracingInvocationReorderFeatures = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_FEATURES_EXT,
@@ -8815,17 +8887,18 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
                         has_KHR_acceleration_structure_,
                         &accelerationStructureFeatures);
   addOptionalExtension(VK_KHR_RAY_QUERY_EXTENSION_NAME, has_KHR_ray_query_, &rayQueryFeatures);
+  if (vkComputeShaderDerivativesFeatures_.computeDerivativeGroupQuads || vkComputeShaderDerivativesFeatures_.computeDerivativeGroupLinear) {
+    addOptionalExtension(
+        VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME, has_KHR_compute_shader_derivatives_, &computeShaderDerivativesFeatures);
+  }
   addOptionalExtension(VK_KHR_DEVICE_ADDRESS_COMMANDS_EXTENSION_NAME, has_KHR_device_address_commands_, &deviceAddressCommandsFeatures);
   if (has_KHR_acceleration_structure_ && has_KHR_device_address_commands_) {
     // opacity micromaps only be created with vkCreateAccelerationStructure2KHR()
     addOptionalExtension(VK_KHR_OPACITY_MICROMAP_EXTENSION_NAME, has_KHR_opacity_micromap_, &opacityMicromapFeatures);
   }
   // only ask for the feature bits the device reports, otherwise vkCreateDevice() fails
-  if (vkTensorFeatures_.tensors && vkTensorFeatures_.shaderTensorAccess && vkTensorFeatures_.shaderStorageTensorArrayDynamicIndexing &&
-      vkTensorFeatures_.descriptorBindingStorageTensorUpdateAfterBind && vkTensorProperties_.shaderTensorSupportedStages) {
+  if (vkTensorFeatures_.tensors) {
     addOptionalExtension(VK_ARM_TENSORS_EXTENSION_NAME, has_ARM_tensors_, &tensorFeatures);
-  } else if (hasExtension(VK_ARM_TENSORS_EXTENSION_NAME, allDeviceExtensions)) {
-    LLOGW("VK_ARM_tensors is present but lacks the features required for bindless tensors (update-after-bind, dynamic indexing)\n");
   }
   // data graphs are dispatched on the graphics queue, so its queue family has to support them
   auto hasDataGraphQueue = [this]() -> bool {
@@ -10122,10 +10195,9 @@ size_t lvk::VulkanContext::getPipelineCacheData(void* outData, size_t dataSize) 
   }
 
   size_t size = outData ? dataSize : 0;
-  // VK_INCOMPLETE: `outData` was too small and holds only the cache entries that fit
   const VkResult result = vkGetPipelineCacheData(vkDevice_, pipelineCache_, &size, outData);
 
-  return result == VK_SUCCESS || result == VK_INCOMPLETE ? size : 0;
+  return (result == VK_SUCCESS || result == VK_INCOMPLETE) ? size : 0; // VK_INCOMPLETE: partial data
 }
 
 void lvk::VulkanContext::deferredTask(std::packaged_task<void()>&& task, SubmitHandle handle) const {
@@ -10221,4 +10293,1410 @@ bool lvk::VulkanContext::supportsTextureFormat(Format format, TextureUsageFlags 
   vkGetPhysicalDeviceFormatProperties2(getVkPhysicalDevice(), vkFormat, &props);
 
   return (props.formatProperties.optimalTilingFeatures & requiredFeatures) == requiredFeatures;
+}
+
+lvk::TensorProperties lvk::VulkanContext::getTensorProperties() const {
+  if (!has_ARM_tensors_) {
+    return {};
+  }
+  return {
+      .maxTensorDimensionCount = vkTensorProperties_.maxTensorDimensionCount,
+      .maxTensorElements = vkTensorProperties_.maxTensorElements,
+      .maxPerDimensionTensorElements = vkTensorProperties_.maxPerDimensionTensorElements,
+      .maxTensorStride = vkTensorProperties_.maxTensorStride,
+      .maxTensorSize = vkTensorProperties_.maxTensorSize,
+      .tensorNonPacked = vkTensorFeatures_.tensorNonPacked == VK_TRUE,
+  };
+}
+
+lvk::TensorUsageFlags lvk::VulkanContext::getTensorFormatSupport(Format format, TensorTiling tiling) const {
+  if (!has_ARM_tensors_ || format == Format_Invalid) {
+    return 0;
+  }
+  VkTensorFormatPropertiesARM tensorProps = {.sType = VK_STRUCTURE_TYPE_TENSOR_FORMAT_PROPERTIES_ARM};
+  VkFormatProperties2 props = {.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2, .pNext = &tensorProps};
+  vkGetPhysicalDeviceFormatProperties2(vkPhysicalDevice_, formatToVkFormat(format), &props);
+  const VkFormatFeatureFlags2 features = tiling == TensorTiling_Linear ? tensorProps.linearTilingTensorFeatures
+                                                                       : tensorProps.optimalTilingTensorFeatures;
+  TensorUsageFlags usage = 0;
+  if (features & VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT) {
+    usage |= TensorUsageBits_TransferSrc;
+  }
+  if (features & VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT) {
+    usage |= TensorUsageBits_TransferDst;
+  }
+  if (features & VK_FORMAT_FEATURE_2_TENSOR_IMAGE_ALIASING_BIT_ARM) {
+    usage |= TensorUsageBits_ImageAliasing;
+  }
+  if (has_ARM_data_graph_ && (features & VK_FORMAT_FEATURE_2_TENSOR_DATA_GRAPH_BIT_ARM)) {
+    usage |= TensorUsageBits_DataGraph;
+  }
+  return usage;
+}
+
+namespace {
+
+VkTensorUsageFlagsARM tensorUsageToVkTensorUsage(lvk::TensorUsageFlags usage) {
+  VkTensorUsageFlagsARM flags = 0;
+  if (usage & lvk::TensorUsageBits_TransferSrc) {
+    flags |= VK_TENSOR_USAGE_TRANSFER_SRC_BIT_ARM;
+  }
+  if (usage & lvk::TensorUsageBits_TransferDst) {
+    flags |= VK_TENSOR_USAGE_TRANSFER_DST_BIT_ARM;
+  }
+  if (usage & lvk::TensorUsageBits_ImageAliasing) {
+    flags |= VK_TENSOR_USAGE_IMAGE_ALIASING_BIT_ARM;
+  }
+  if (usage & lvk::TensorUsageBits_DataGraph) {
+    flags |= VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM;
+  }
+  return flags;
+}
+
+lvk::TensorUsageFlags vkTensorUsageToTensorUsage(VkTensorUsageFlagsARM flags) {
+  lvk::TensorUsageFlags usage = 0;
+  if (flags & VK_TENSOR_USAGE_TRANSFER_SRC_BIT_ARM) {
+    usage |= lvk::TensorUsageBits_TransferSrc;
+  }
+  if (flags & VK_TENSOR_USAGE_TRANSFER_DST_BIT_ARM) {
+    usage |= lvk::TensorUsageBits_TransferDst;
+  }
+  if (flags & VK_TENSOR_USAGE_IMAGE_ALIASING_BIT_ARM) {
+    usage |= lvk::TensorUsageBits_ImageAliasing;
+  }
+  if (flags & VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM) {
+    usage |= lvk::TensorUsageBits_DataGraph;
+  }
+  return usage;
+}
+
+// the innermost stride is always the element size (VUID-VkTensorDescriptionARM-pStrides-09736), so rows are contiguous
+void copyTensorDataStrided(void* strided,
+                           void* packed,
+                           const lvk::VulkanTensor& tensor,
+                           uint64_t packedOffset,
+                           uint64_t size,
+                           bool packedToStrided) {
+  const uint32_t rank = tensor.rank_;
+  const bool isPacked = static_cast<uint64_t>(tensor.strides_[0]) * static_cast<uint64_t>(tensor.dimensions_[0]) == tensor.dataSize_;
+  const uint64_t rowSize = isPacked ? tensor.dataSize_ : static_cast<uint64_t>(tensor.dimensions_[rank - 1]) * tensor.elementSize_;
+  const uint64_t end = packedOffset + size;
+
+  for (uint64_t offset = packedOffset; offset < end;) {
+    uint64_t row = offset / rowSize;
+    uint64_t stridedOffset = offset % rowSize;
+    for (uint32_t i = rank - 1; i > 0 && !isPacked; i--) {
+      stridedOffset += (row % static_cast<uint64_t>(tensor.dimensions_[i - 1])) * static_cast<uint64_t>(tensor.strides_[i - 1]);
+      row /= static_cast<uint64_t>(tensor.dimensions_[i - 1]);
+    }
+    const uint64_t run = std::min(end - offset, rowSize - offset % rowSize);
+    uint8_t* packedPtr = static_cast<uint8_t*>(packed) + (offset - packedOffset);
+    uint8_t* stridedPtr = static_cast<uint8_t*>(strided) + stridedOffset;
+    if (packedToStrided) {
+      std::memcpy(stridedPtr, packedPtr, run);
+    } else {
+      std::memcpy(packedPtr, stridedPtr, run);
+    }
+    offset += run;
+  }
+}
+
+VkAccessFlags2 tensorAccessFlagsForStages(VkPipelineStageFlags2 stages) {
+  if (stages & VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT) {
+    return VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+  }
+  VkAccessFlags2 access = 0;
+  if (stages & VK_PIPELINE_STAGE_2_TRANSFER_BIT) {
+    access |= VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
+  }
+  if (stages & VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM) {
+    access |= VK_ACCESS_2_DATA_GRAPH_READ_BIT_ARM | VK_ACCESS_2_DATA_GRAPH_WRITE_BIT_ARM;
+  }
+  if (stages & ~(VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM)) {
+    access |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+  }
+  return access;
+}
+
+} // namespace
+
+lvk::TensorHandle lvk::VulkanContext::createTensor(const VkTensorDescriptionARM& description,
+                                                   VkMemoryPropertyFlags memFlags,
+                                                   BufferHandle aliasBuffer,
+                                                   uint64_t aliasOffset,
+                                                   TextureHandle aliasTexture,
+                                                   const char* debugName,
+                                                   Result* outResult) {
+  LVK_PROFILER_FUNCTION_COLOR(LVK_PROFILER_COLOR_CREATE);
+
+  const uint32_t bytesPerPixel = lvk::getBytesPerPixel(description.format);
+  const lvk::VulkanBuffer* aliasedBuf = buffersPool_.get(aliasBuffer);
+
+  VulkanTensor tensor = {
+      .vkFormat_ = description.format,
+      .vkTiling_ = description.tiling,
+      .vkUsageFlags_ = description.usage,
+      .vkMemFlags_ = memFlags,
+      .rank_ = description.dimensionCount,
+      .dataSize_ = bytesPerPixel,
+      .elementSize_ = bytesPerPixel,
+      .mappedPtr_ = aliasedBuf && aliasedBuf->mappedPtr_ ? aliasedBuf->getMappedPtr() + aliasOffset : nullptr,
+      .isCoherentMemory_ = aliasedBuf && aliasedBuf->isCoherentMemory_,
+      .aliasTexture_ = aliasTexture,
+      .aliasBuffer_ = aliasBuffer,
+      .aliasBufferOffset_ = aliasOffset,
+  };
+  for (uint32_t i = 0; i != tensor.rank_; i++) {
+    tensor.dimensions_[i] = description.pDimensions[i];
+    tensor.dataSize_ *= static_cast<uint64_t>(description.pDimensions[i]);
+  }
+  if (description.tiling == VK_TENSOR_TILING_LINEAR_ARM) {
+    if (description.pStrides) {
+      for (uint32_t i = 0; i != tensor.rank_; i++) {
+        tensor.strides_[i] = description.pStrides[i];
+      }
+    } else {
+      tensor.strides_[tensor.rank_ - 1] = static_cast<int64_t>(tensor.elementSize_);
+      for (uint32_t i = tensor.rank_ - 1; i > 0; i--) {
+        tensor.strides_[i - 1] = tensor.strides_[i] * tensor.dimensions_[i];
+      }
+    }
+  }
+
+  {
+    VkTensorFormatPropertiesARM tensorProps = {.sType = VK_STRUCTURE_TYPE_TENSOR_FORMAT_PROPERTIES_ARM};
+    VkFormatProperties2 props = {.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2, .pNext = &tensorProps};
+    vkGetPhysicalDeviceFormatProperties2(vkPhysicalDevice_, description.format, &props);
+    const VkFormatFeatureFlags2 features = description.tiling == VK_TENSOR_TILING_LINEAR_ARM ? tensorProps.linearTilingTensorFeatures
+                                                                                             : tensorProps.optimalTilingTensorFeatures;
+    const bool needsDataGraph = (description.usage & VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM) != 0;
+    const bool needsAliasing = (description.usage & VK_TENSOR_USAGE_IMAGE_ALIASING_BIT_ARM) != 0;
+    if (!LVK_VERIFY(!needsDataGraph || (features & VK_FORMAT_FEATURE_2_TENSOR_DATA_GRAPH_BIT_ARM))) {
+      Result::setResult(outResult, Result::Code::RuntimeError, "The tensor format does not support data graphs on this device");
+      return {};
+    }
+    if (!LVK_VERIFY(!needsAliasing || (features & VK_FORMAT_FEATURE_2_TENSOR_IMAGE_ALIASING_BIT_ARM))) {
+      Result::setResult(outResult, Result::Code::RuntimeError, "The tensor format does not support image aliasing on this device");
+      return {};
+    }
+  }
+
+  const VkTensorCreateInfoARM ci = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_CREATE_INFO_ARM,
+      .flags = 0,
+      .pDescription = &description,
+      .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+      .queueFamilyIndexCount = 0,
+      .pQueueFamilyIndices = nullptr,
+  };
+  const VkResult createResult = vkCreateTensorARM(vkDevice_, &ci, nullptr, &tensor.vkTensor_);
+  if (!LVK_VERIFY(createResult == VK_SUCCESS)) {
+    lvk::setResultFrom(outResult, createResult);
+    return {};
+  }
+
+  VkMemoryDedicatedRequirements dedicatedRequirements = {.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+  VkMemoryRequirements2 requirements = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, .pNext = &dedicatedRequirements};
+  {
+    const VkTensorMemoryRequirementsInfoARM ri = {.sType = VK_STRUCTURE_TYPE_TENSOR_MEMORY_REQUIREMENTS_INFO_ARM,
+                                                  .tensor = tensor.vkTensor_};
+    vkGetTensorMemoryRequirementsARM(vkDevice_, &ri, &requirements);
+  }
+
+  const bool isHostVisible = (memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
+  const bool useVma = LVK_VULKAN_USE_VMA && !dedicatedRequirements.requiresDedicatedAllocation;
+
+  if (aliasBuffer.valid() || aliasTexture.valid()) {
+    // bind the tensor to the memory of the aliased buffer or texture (both are validated by the callers)
+    const lvk::VulkanImage* aliasedImg = texturesPool_.get(aliasTexture);
+    const VmaAllocation allocation = aliasedBuf ? aliasedBuf->vmaAllocation_ : aliasedImg->vmaAllocation_;
+    VmaAllocationInfo allocInfo = {};
+    if (allocation) {
+      vmaGetAllocationInfo((VmaAllocator)getVmaAllocator(), allocation, &allocInfo);
+    } else {
+      VkMemoryRequirements aliasedRequirements = {};
+      aliasedBuf ? vkGetBufferMemoryRequirements(vkDevice_, aliasedBuf->vkBuffer_, &aliasedRequirements)
+                 : vkGetImageMemoryRequirements(vkDevice_, aliasedImg->vkImage_, &aliasedRequirements);
+      allocInfo = {
+          .memoryType = lvk::findMemoryType(vkPhysicalDevice_, aliasedRequirements.memoryTypeBits, memFlags),
+          .deviceMemory = aliasedBuf ? aliasedBuf->vkMemory_ : aliasedImg->vkMemory_[0],
+          .size = aliasedRequirements.size,
+      };
+    }
+    const VkMemoryRequirements& req = requirements.memoryRequirements;
+    const VkDeviceSize memoryOffset = allocInfo.offset + aliasOffset;
+    const bool isIncompatibleMemory = dedicatedRequirements.requiresDedicatedAllocation ||
+                                      !(req.memoryTypeBits & (1u << allocInfo.memoryType));
+    const bool isMisaligned = !req.alignment || memoryOffset % req.alignment;
+    const bool isTooLarge = aliasOffset + req.size > (aliasedBuf ? aliasedBuf->bufferSize_ : allocInfo.size);
+    const char* error = isIncompatibleMemory ? "The aliased memory cannot back this tensor (dedicated allocation or memory type)"
+                        : isMisaligned       ? "The aliased memory offset does not satisfy the tensor alignment"
+                        : isTooLarge         ? "The tensor does not fit into the aliased memory"
+                                             : nullptr;
+    if (!LVK_VERIFY(!error)) {
+      LLOGW("Tensor `%s`: %s (offset %llu, size %llu, alignment %llu)\n",
+            debugName ? debugName : "",
+            error,
+            (unsigned long long)memoryOffset,
+            (unsigned long long)req.size,
+            (unsigned long long)req.alignment);
+      vkDestroyTensorARM(vkDevice_, tensor.vkTensor_, nullptr);
+      Result::setResult(outResult, Result::Code::ArgumentOutOfRange, error);
+      return {};
+    }
+    tensor.vkMemory_ = allocInfo.deviceMemory;
+    tensor.vkMemoryOffset_ = memoryOffset;
+  } else if (useVma) {
+    const VmaAllocationCreateInfo vmaAllocInfo = {
+        .flags = isHostVisible ? VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
+                               : VmaAllocationCreateFlags{0},
+        .usage = VMA_MEMORY_USAGE_UNKNOWN,
+        .requiredFlags = memFlags,
+        .preferredFlags = isHostVisible ? VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT
+                                        : VkMemoryPropertyFlags{0},
+    };
+    VmaAllocationInfo allocInfo = {};
+    const VkResult allocResult = vmaAllocateMemory(
+        (VmaAllocator)getVmaAllocator(), &requirements.memoryRequirements, &vmaAllocInfo, &tensor.vmaAllocation_, &allocInfo);
+    if (!LVK_VERIFY(allocResult == VK_SUCCESS)) {
+      vkDestroyTensorARM(vkDevice_, tensor.vkTensor_, nullptr);
+      lvk::setResultFrom(outResult, allocResult);
+      return {};
+    }
+    tensor.vkMemory_ = allocInfo.deviceMemory;
+    tensor.vkMemoryOffset_ = allocInfo.offset;
+    tensor.mappedPtr_ = allocInfo.pMappedData;
+    if (isHostVisible) {
+      VkMemoryPropertyFlags allocMemFlags = 0;
+      vmaGetAllocationMemoryProperties((VmaAllocator)getVmaAllocator(), tensor.vmaAllocation_, &allocMemFlags);
+      tensor.isCoherentMemory_ = (allocMemFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    }
+  } else {
+    const VkMemoryDedicatedAllocateInfoTensorARM dedicatedInfo = {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO_TENSOR_ARM,
+        .tensor = tensor.vkTensor_,
+    };
+    VkMemoryPropertyFlags allocMemFlags = 0;
+    const VkResult allocResult = lvk::allocateMemory2(vkPhysicalDevice_,
+                                                      vkDevice_,
+                                                      &requirements,
+                                                      memFlags,
+                                                      &tensor.vkMemory_,
+                                                      &allocMemFlags,
+                                                      dedicatedRequirements.requiresDedicatedAllocation ? &dedicatedInfo : nullptr);
+    if (!LVK_VERIFY(allocResult == VK_SUCCESS)) {
+      vkDestroyTensorARM(vkDevice_, tensor.vkTensor_, nullptr);
+      lvk::setResultFrom(outResult, allocResult);
+      return {};
+    }
+    tensor.isCoherentMemory_ = (allocMemFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    if (isHostVisible) {
+      VK_ASSERT(vkMapMemory(vkDevice_, tensor.vkMemory_, 0, VK_WHOLE_SIZE, 0, &tensor.mappedPtr_));
+    }
+  }
+
+  {
+    const VkBindTensorMemoryInfoARM bindInfo = {
+        .sType = VK_STRUCTURE_TYPE_BIND_TENSOR_MEMORY_INFO_ARM,
+        .tensor = tensor.vkTensor_,
+        .memory = tensor.vkMemory_,
+        .memoryOffset = tensor.vkMemoryOffset_,
+    };
+    VK_ASSERT(vkBindTensorMemoryARM(vkDevice_, 1, &bindInfo));
+  }
+
+  if (!hasMLEmulationLayer_) {
+    VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_TENSOR_ARM, (uint64_t)tensor.vkTensor_, debugName));
+  }
+
+  if (description.usage & VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM) {
+    const VkTensorViewCreateInfoARM vci = {
+        .sType = VK_STRUCTURE_TYPE_TENSOR_VIEW_CREATE_INFO_ARM,
+        .flags = 0,
+        .tensor = tensor.vkTensor_,
+        .format = description.format,
+    };
+    VK_ASSERT(vkCreateTensorViewARM(vkDevice_, &vci, nullptr, &tensor.vkTensorView_));
+    if (!hasMLEmulationLayer_) {
+      char viewName[256] = {0};
+      if (debugName && *debugName) {
+        (void)std::snprintf(viewName, sizeof(viewName) - 1, "Tensor View: %s", debugName);
+      }
+      VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_TENSOR_VIEW_ARM, (uint64_t)tensor.vkTensorView_, viewName));
+    }
+  }
+
+  Result::setResult(outResult, Result());
+
+  return tensorsPool_.create(std::move(tensor));
+}
+
+lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensor(const TensorDesc& desc, const char* debugName, Result* outResult) {
+  return createTensorImpl(desc, {}, 0, {}, debugName, outResult);
+}
+
+lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorBufferAliasing(BufferHandle buffer,
+                                                                              uint64_t bufferOffset,
+                                                                              const TensorDesc& desc,
+                                                                              const char* debugName,
+                                                                              Result* outResult) {
+  const lvk::VulkanBuffer* buf = buffersPool_.get(buffer);
+  if (!LVK_VERIFY(buf && buf->vkBuffer_)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Invalid buffer to alias the tensor");
+    return {};
+  }
+  const bool needsOptimalTensor = (desc.usage & TensorUsageBits_DataGraph) &&
+                                  !(getTensorFormatSupport(desc.format, TensorTiling_Linear) & TensorUsageBits_DataGraph);
+  // buffer memory has no tiling, and it is host-visible whenever the buffer is
+  TensorDesc aliasDesc = desc;
+  aliasDesc.tiling = TensorTiling_Linear;
+  aliasDesc.storage = (buf->vkMemFlags_ & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) ? StorageType_HostVisible : StorageType_Device;
+  if (needsOptimalTensor) {
+    aliasDesc.usage =
+        (TensorUsageFlags)((desc.usage & ~TensorUsageBits_DataGraph) | TensorUsageBits_TransferSrc | TensorUsageBits_TransferDst);
+  }
+  Holder<TensorHandle> tensor = createTensorImpl(aliasDesc, buffer, bufferOffset, {}, debugName, outResult);
+  if (!tensor.valid() || !needsOptimalTensor) {
+    return tensor;
+  }
+  TensorDesc optimalDesc = {
+      .format = desc.format,
+      .rank = desc.rank,
+      .tiling = TensorTiling_Optimal,
+      .usage = TensorUsageBits_DataGraph | TensorUsageBits_TransferSrc | TensorUsageBits_TransferDst,
+  };
+  for (uint32_t i = 0; i != desc.rank; i++) {
+    optimalDesc.dimensions[i] = desc.dimensions[i];
+  }
+  Result result;
+  Holder<TensorHandle> optimalTensor = createTensorImpl(optimalDesc, {}, 0, {}, debugName, &result);
+  if (!result.isOk()) {
+    Result::setResult(outResult, result);
+    return {};
+  }
+  LLOGL("Tensor `%s`: linear tensors cannot be used by data graphs, the graphs use an optimally tiled copy\n", debugName ? debugName : "");
+  tensorsPool_.get(tensor)->optimalTensor_ = optimalTensor.release();
+  return tensor;
+}
+
+lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorTextureAliasing(TextureHandle texture,
+                                                                               const TensorDesc& desc,
+                                                                               const char* debugName,
+                                                                               Result* outResult) {
+  const lvk::VulkanImage* img = texturesPool_.get(texture);
+  if (!LVK_VERIFY(img && img->vkImage_ && img->isOwningVkImage_ && (img->vkUsageFlags_ & VK_IMAGE_USAGE_TENSOR_ALIASING_BIT_ARM))) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "The texture needs TextureUsageBits_TensorAliasing");
+    return {};
+  }
+  if (!LVK_VERIFY(img->vkType_ == VK_IMAGE_TYPE_2D && img->numLevels_ == 1 && img->numLayers_ == 1 &&
+                  img->vkSamples_ == VK_SAMPLE_COUNT_1_BIT)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Only single-level 2D textures can be aliased by tensors");
+    return {};
+  }
+  if (desc.rank == 4) {
+    const uint32_t elementSize = lvk::getBytesPerPixel(lvk::formatToVkFormat(desc.format));
+    const uint32_t numComponents = elementSize ? lvk::getBytesPerPixel(img->vkImageFormat_) / elementSize : 0;
+    const bool isMatching = desc.dimensions[0] == 1 && desc.dimensions[1] == static_cast<int64_t>(img->vkExtent_.height) &&
+                            desc.dimensions[2] == static_cast<int64_t>(img->vkExtent_.width) &&
+                            desc.dimensions[3] == static_cast<int64_t>(numComponents);
+    if (!LVK_VERIFY(isMatching)) {
+      Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "The texture size and format do not match the [1, H, W, C] tensor");
+      return {};
+    }
+  }
+  TensorDesc aliasDesc = desc;
+  aliasDesc.tiling = TensorTiling_Optimal;
+  aliasDesc.usage |= TensorUsageBits_ImageAliasing;
+  aliasDesc.storage = StorageType_Device;
+  return createTensorImpl(aliasDesc, {}, 0, texture, debugName, outResult);
+}
+
+lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorImpl(const TensorDesc& desc,
+                                                                    BufferHandle aliasBuffer,
+                                                                    uint64_t aliasOffset,
+                                                                    TextureHandle aliasTexture,
+                                                                    const char* debugName,
+                                                                    Result* outResult) {
+  if (!LVK_VERIFY(has_ARM_tensors_)) {
+    Result::setResult(outResult, Result::Code::RuntimeError, "VK_ARM_tensors is not supported (see supportsTensorsARM())");
+    return {};
+  }
+  if (!LVK_VERIFY(desc.rank > 0 && desc.rank <= LVK_MAX_TENSOR_RANK && desc.rank <= vkTensorProperties_.maxTensorDimensionCount)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Unsupported tensor rank");
+    return {};
+  }
+  for (uint32_t i = 0; i != desc.rank; i++) {
+    LVK_ASSERT_MSG(desc.dimensions[i] > 0, "Tensor dimensions must be positive");
+    if (!LVK_VERIFY(static_cast<uint64_t>(desc.dimensions[i]) <= vkTensorProperties_.maxPerDimensionTensorElements)) {
+      Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor dimension exceeds maxPerDimensionTensorElements");
+      return {};
+    }
+  }
+  const uint64_t numElements = getTensorNumElements(desc);
+  if (!LVK_VERIFY(numElements <= vkTensorProperties_.maxTensorElements)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor exceeds maxTensorElements");
+    return {};
+  }
+  const VkFormat vkFormat = lvk::formatToVkFormat(desc.format);
+  if (!LVK_VERIFY(desc.format >= Format_R_UN8 && desc.format <= Format_R_F32)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensors need a single-channel format (Format_R_*)");
+    return {};
+  }
+  if (!LVK_VERIFY(desc.usage)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor usage flags are not set");
+    return {};
+  }
+  const bool isHostVisible = desc.storage == StorageType_HostVisible;
+  if (!LVK_VERIFY(!isHostVisible || desc.tiling == TensorTiling_Linear)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Host-visible tensors must use TensorTiling_Linear");
+    return {};
+  }
+
+  TensorUsageFlags usage = desc.usage;
+  if (desc.data && !isHostVisible) {
+    usage |= TensorUsageBits_TransferDst;
+  }
+
+  bool hasCustomStrides = false;
+  for (uint32_t i = 0; i != desc.rank; i++) {
+    hasCustomStrides = hasCustomStrides || desc.strides[i] != 0;
+  }
+  if (!LVK_VERIFY(!hasCustomStrides || desc.tiling == TensorTiling_Linear)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Custom strides require TensorTiling_Linear");
+    return {};
+  }
+  if (hasCustomStrides) {
+    bool isPacked = true;
+    int64_t packedStride = lvk::getBytesPerPixel(vkFormat);
+    for (uint32_t i = desc.rank; i != 0; i--) {
+      isPacked = isPacked && desc.strides[i - 1] == packedStride;
+      packedStride *= desc.dimensions[i - 1];
+    }
+    if (!LVK_VERIFY(isPacked || vkTensorFeatures_.tensorNonPacked)) {
+      Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Non-packed tensor strides require the tensorNonPacked feature");
+      return {};
+    }
+  }
+  const uint64_t tensorSize = hasCustomStrides ? static_cast<uint64_t>(desc.strides[0]) * static_cast<uint64_t>(desc.dimensions[0])
+                                               : getTensorDataSize(desc);
+  if (!LVK_VERIFY(tensorSize <= vkTensorProperties_.maxTensorSize)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor exceeds maxTensorSize");
+    return {};
+  }
+
+  const VkTensorDescriptionARM description = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+      .tiling = desc.tiling == TensorTiling_Linear ? VK_TENSOR_TILING_LINEAR_ARM : VK_TENSOR_TILING_OPTIMAL_ARM,
+      .format = vkFormat,
+      .dimensionCount = desc.rank,
+      .pDimensions = desc.dimensions,
+      .pStrides = hasCustomStrides ? desc.strides : nullptr,
+      .usage = tensorUsageToVkTensorUsage(usage),
+  };
+
+  const char* name = debugName ? debugName : desc.debugName;
+
+  Result result;
+  const TensorHandle handle =
+      createTensor(description, storageTypeToVkMemoryPropertyFlags(desc.storage), aliasBuffer, aliasOffset, aliasTexture, name, &result);
+
+  if (!result.isOk()) {
+    Result::setResult(outResult, result);
+    return {};
+  }
+
+  if (desc.data) {
+    const Result uploadResult = upload(handle, desc.data, getTensorDataSize(desc), 0);
+    if (!uploadResult.isOk()) {
+      destroy(handle);
+      Result::setResult(outResult, uploadResult);
+      return {};
+    }
+  }
+
+  Result::setResult(outResult, Result());
+
+  return {this, handle};
+}
+
+void lvk::VulkanContext::destroy(lvk::TensorHandle handle) {
+  LVK_PROFILER_FUNCTION_COLOR(LVK_PROFILER_COLOR_DESTROY);
+
+  lvk::VulkanTensor* tensor = tensorsPool_.get(handle);
+
+  if (!tensor || !tensor->vkTensor_) {
+    return;
+  }
+
+  if (tensor->optimalTensor_.valid()) {
+    destroy(tensor->optimalTensor_);
+  }
+
+  SCOPE_EXIT {
+    *tensor = VulkanTensor{};
+    deferredTask(std::packaged_task<void()>([this, handle]() { tensorsPool_.destroy(handle); }));
+  };
+
+  if (tensor->vkTensorView_) {
+    deferredTask(std::packaged_task<void()>(
+        [device = vkDevice_, view = tensor->vkTensorView_]() { vkDestroyTensorViewARM(device, view, nullptr); }));
+  }
+
+  if (tensor->aliasBuffer_.valid() || tensor->aliasTexture_.valid()) {
+    deferredTask(
+        std::packaged_task<void()>([device = vkDevice_, tensor = tensor->vkTensor_]() { vkDestroyTensorARM(device, tensor, nullptr); }));
+  } else if (tensor->vmaAllocation_) {
+    deferredTask(std::packaged_task<void()>(
+        [device = vkDevice_, vma = getVmaAllocator(), tensor = tensor->vkTensor_, allocation = tensor->vmaAllocation_]() {
+          vkDestroyTensorARM(device, tensor, nullptr);
+          vmaFreeMemory((VmaAllocator)vma, allocation);
+        }));
+  } else {
+    if (tensor->mappedPtr_) {
+      vkUnmapMemory(vkDevice_, tensor->vkMemory_);
+    }
+    deferredTask(std::packaged_task<void()>([device = vkDevice_, tensor = tensor->vkTensor_, memory = tensor->vkMemory_]() {
+      vkDestroyTensorARM(device, tensor, nullptr);
+      vkFreeMemory(device, memory, nullptr);
+    }));
+  }
+}
+
+lvk::Result lvk::VulkanContext::upload(lvk::TensorHandle handle, const void* data, size_t size, size_t offset) {
+  LVK_PROFILER_FUNCTION();
+
+  if (!LVK_VERIFY(data)) {
+    return Result(Result::Code::ArgumentOutOfRange);
+  }
+
+  LVK_ASSERT_MSG(size, "Data size should be non-zero");
+
+  lvk::VulkanTensor* tensor = tensorsPool_.get(handle);
+
+  if (!LVK_VERIFY(tensor && tensor->vkTensor_)) {
+    return Result(Result::Code::ArgumentOutOfRange);
+  }
+
+  if (!LVK_VERIFY(offset + size <= tensor->dataSize_)) {
+    return Result(Result::Code::ArgumentOutOfRange, "Out of range");
+  }
+
+  if (tensor->isMapped()) {
+    LVK_ASSERT(tensor->isLinear());
+    copyTensorDataStrided(tensor->mappedPtr_, const_cast<void*>(data), *tensor, offset, size, true);
+    if (!tensor->isCoherentMemory_) {
+      if (const lvk::VulkanBuffer* buf = buffersPool_.get(tensor->aliasBuffer_)) {
+        buf->flushMappedMemory(*this, tensor->aliasBufferOffset_, tensor->strides_[0] * tensor->dimensions_[0]);
+      } else if (tensor->vmaAllocation_) {
+        vmaFlushAllocation((VmaAllocator)getVmaAllocator(), tensor->vmaAllocation_, 0, VK_WHOLE_SIZE);
+      } else {
+        const VkMappedMemoryRange range = {
+            .sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,
+            .memory = tensor->vkMemory_,
+            .offset = 0,
+            .size = VK_WHOLE_SIZE,
+        };
+        VK_ASSERT(vkFlushMappedMemoryRanges(vkDevice_, 1, &range));
+      }
+    }
+    return Result();
+  }
+
+  if (!LVK_VERIFY(offset == 0 && size == tensor->dataSize_)) {
+    return Result(Result::Code::ArgumentOutOfRange, "Partial uploads are supported only for host-visible tensors");
+  }
+  if (!LVK_VERIFY(tensor->vkUsageFlags_ & VK_TENSOR_USAGE_TRANSFER_DST_BIT_ARM)) {
+    return Result(Result::Code::ArgumentOutOfRange, "Did you forget to specify TensorUsageBits_TransferDst on your tensor?");
+  }
+
+  const VkTensorDescriptionARM stagingDescription = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+      .tiling = VK_TENSOR_TILING_LINEAR_ARM,
+      .format = tensor->vkFormat_,
+      .dimensionCount = tensor->rank_,
+      .pDimensions = tensor->dimensions_,
+      .pStrides = nullptr,
+      .usage = VK_TENSOR_USAGE_TRANSFER_SRC_BIT_ARM,
+  };
+  Result result;
+  const TensorHandle staging = createTensor(
+      stagingDescription, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, {}, 0, {}, "Staging tensor", &result);
+  if (!result.isOk()) {
+    return result;
+  }
+  const Result stagingUpload = upload(staging, data, size, 0);
+  if (!stagingUpload.isOk()) {
+    destroy(staging);
+    return stagingUpload;
+  }
+
+  {
+    lvk::CommandBuffer cmd(this, *immediate_, deviceQueues_.graphicsQueueFamilyIndex);
+    cmd.cmdCopyTensor(staging, handle);
+    immediate_->submit(*cmd.wrapper_);
+  }
+  destroy(staging);
+
+  return Result();
+}
+
+lvk::Result lvk::VulkanContext::download(lvk::TensorHandle handle, void* data, size_t size, size_t offset) {
+  LVK_PROFILER_FUNCTION();
+
+  if (!LVK_VERIFY(data)) {
+    return Result(Result::Code::ArgumentOutOfRange);
+  }
+
+  lvk::VulkanTensor* tensor = tensorsPool_.get(handle);
+
+  if (!LVK_VERIFY(tensor && tensor->vkTensor_)) {
+    return Result(Result::Code::ArgumentOutOfRange);
+  }
+
+  if (!LVK_VERIFY(offset + size <= tensor->dataSize_)) {
+    return Result(Result::Code::ArgumentOutOfRange, "Out of range");
+  }
+
+  if (tensor->isMapped()) {
+    LVK_ASSERT(tensor->isLinear());
+    if (!tensor->isCoherentMemory_) {
+      if (const lvk::VulkanBuffer* buf = buffersPool_.get(tensor->aliasBuffer_)) {
+        buf->invalidateMappedMemory(*this, tensor->aliasBufferOffset_, tensor->strides_[0] * tensor->dimensions_[0]);
+      } else if (tensor->vmaAllocation_) {
+        vmaInvalidateAllocation((VmaAllocator)getVmaAllocator(), tensor->vmaAllocation_, 0, VK_WHOLE_SIZE);
+      } else {
+        const VkMappedMemoryRange range = {
+            .sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,
+            .memory = tensor->vkMemory_,
+            .offset = 0,
+            .size = VK_WHOLE_SIZE,
+        };
+        VK_ASSERT(vkInvalidateMappedMemoryRanges(vkDevice_, 1, &range));
+      }
+    }
+    copyTensorDataStrided(tensor->mappedPtr_, data, *tensor, offset, size, false);
+    return Result();
+  }
+
+  if (!LVK_VERIFY(tensor->vkUsageFlags_ & VK_TENSOR_USAGE_TRANSFER_SRC_BIT_ARM)) {
+    return Result(Result::Code::ArgumentOutOfRange, "Did you forget to specify TensorUsageBits_TransferSrc on your tensor?");
+  }
+
+  const VkTensorDescriptionARM stagingDescription = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+      .tiling = VK_TENSOR_TILING_LINEAR_ARM,
+      .format = tensor->vkFormat_,
+      .dimensionCount = tensor->rank_,
+      .pDimensions = tensor->dimensions_,
+      .pStrides = nullptr,
+      .usage = VK_TENSOR_USAGE_TRANSFER_DST_BIT_ARM,
+  };
+  Result result;
+  const TensorHandle staging = createTensor(
+      stagingDescription, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, {}, 0, {}, "Staging tensor", &result);
+  if (!result.isOk()) {
+    return result;
+  }
+
+  {
+    lvk::CommandBuffer cmd(this, *immediate_, deviceQueues_.graphicsQueueFamilyIndex);
+    cmd.cmdCopyTensor(handle, staging);
+    immediate_->wait(immediate_->submit(*cmd.wrapper_));
+  }
+
+  const Result stagingDownload = download(staging, data, size, offset);
+  destroy(staging);
+
+  return stagingDownload;
+}
+
+uint8_t* lvk::VulkanContext::getMappedPtr(lvk::TensorHandle handle) const {
+  const lvk::VulkanTensor* tensor = tensorsPool_.get(handle);
+
+  LVK_ASSERT(tensor);
+
+  return tensor->isMapped() ? static_cast<uint8_t*>(tensor->mappedPtr_) : nullptr;
+}
+
+lvk::TensorDesc lvk::VulkanContext::getTensorDesc(lvk::TensorHandle handle) const {
+  const lvk::VulkanTensor* tensor = tensorsPool_.get(handle);
+
+  if (!LVK_VERIFY(tensor && tensor->vkTensor_)) {
+    return {};
+  }
+
+  TensorDesc desc = {
+      .format = lvk::vkFormatToFormat(tensor->vkFormat_),
+      .rank = tensor->rank_,
+      .tiling = tensor->isLinear() ? TensorTiling_Linear : TensorTiling_Optimal,
+      .usage = (TensorUsageFlags)(vkTensorUsageToTensorUsage(tensor->vkUsageFlags_) |
+                                  (tensor->optimalTensor_.valid() ? TensorUsageBits_DataGraph : 0)),
+      .storage = (tensor->vkMemFlags_ & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) ? StorageType_HostVisible : StorageType_Device,
+  };
+  for (uint32_t i = 0; i != tensor->rank_; i++) {
+    desc.dimensions[i] = tensor->dimensions_[i];
+    desc.strides[i] = tensor->strides_[i];
+  }
+  return desc;
+}
+
+VkDescriptorSet lvk::VulkanContext::getTensorDescriptorSet(DataGraphPipelineState& state, const ldr::Span<const TensorHandle>& tensors) {
+  // createDataGraphPipeline() limits the number of tensors to LVK_MAX_DATA_GRAPH_TENSORS
+  const uint32_t numTensors = static_cast<uint32_t>(state.tensorDescs_.size());
+
+  LVK_ASSERT(tensors.size() == numTensors);
+
+  for (const DataGraphPipelineState::TensorSet& set : state.tensorSets_) {
+    if (std::equal(tensors.begin(), tensors.end(), set.tensors)) {
+      return set.dset;
+    }
+  }
+
+  if (!LVK_VERIFY(state.tensorSets_.size() < LVK_MAX_DATA_GRAPH_TENSOR_SETS)) {
+    LLOGW("Data graph `%s`: dispatched with more than %u different sets of tensors (see LVK_MAX_DATA_GRAPH_TENSOR_SETS)\n",
+          state.debugName_,
+          static_cast<uint32_t>(LVK_MAX_DATA_GRAPH_TENSOR_SETS));
+    return VK_NULL_HANDLE;
+  }
+
+  const VkDescriptorSetAllocateInfo dsai = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+      .descriptorPool = state.dpool_,
+      .descriptorSetCount = 1,
+      .pSetLayouts = &state.dsl_,
+  };
+  VkDescriptorSet dset = VK_NULL_HANDLE;
+  if (vkAllocateDescriptorSets(vkDevice_, &dsai, &dset) != VK_SUCCESS) {
+    return VK_NULL_HANDLE;
+  }
+
+  VkWriteDescriptorSetTensorARM writeTensors[LVK_MAX_DATA_GRAPH_TENSORS] = {};
+  VkWriteDescriptorSet writes[LVK_MAX_DATA_GRAPH_TENSORS] = {};
+  for (uint32_t i = 0; i != numTensors; i++) {
+    const VulkanTensor* tensor = tensorsPool_.get(tensors[i]);
+    writeTensors[i] = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_TENSOR_ARM,
+        .tensorViewCount = 1,
+        .pTensorViews = &tensor->vkTensorView_,
+    };
+    writes[i] = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .pNext = &writeTensors[i],
+        .dstSet = dset,
+        .dstBinding = state.bindings_[i],
+        .dstArrayElement = 0,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_TENSOR_ARM,
+    };
+  }
+  if (numTensors) {
+    vkUpdateDescriptorSets(vkDevice_, numTensors, writes, 0, nullptr);
+  }
+
+  DataGraphPipelineState::TensorSet& set = state.tensorSets_.emplace_back();
+  std::copy(tensors.begin(), tensors.end(), set.tensors);
+  set.dset = dset;
+
+  return dset;
+}
+
+void lvk::VulkanContext::destroyDataGraphPipelineState(DataGraphPipelineState& state) {
+  // a single deferred task destroys everything: the session first, then its memory, then the pipeline objects
+  deferredTask(std::packaged_task<void()>([device = vkDevice_,
+                                           vma = getVmaAllocator(),
+                                           session = state.session_,
+                                           allocations = std::move(state.sessionAllocations_),
+                                           memory = std::move(state.sessionMemory_),
+                                           pipeline = state.pipeline_,
+                                           layout = state.pipelineLayout_,
+                                           pool = state.dpool_,
+                                           dsl = state.dsl_]() {
+    if (session) {
+      vkDestroyDataGraphPipelineSessionARM(device, session, nullptr);
+    }
+    for (VmaAllocation allocation : allocations) {
+      vmaFreeMemory((VmaAllocator)vma, allocation);
+    }
+    for (VkDeviceMemory mem : memory) {
+      vkFreeMemory(device, mem, nullptr);
+    }
+    vkDestroyPipeline(device, pipeline, nullptr);
+    vkDestroyPipelineLayout(device, layout, nullptr);
+    vkDestroyDescriptorPool(device, pool, nullptr);
+    vkDestroyDescriptorSetLayout(device, dsl, nullptr);
+  }));
+  state = DataGraphPipelineState{};
+}
+
+namespace {
+
+void getTensorFormatElement(VkFormat format, bool& outIsFloat, uint32_t& outBits) {
+  switch (format) {
+  case VK_FORMAT_R16_SFLOAT:
+  case VK_FORMAT_R32_SFLOAT:
+  case VK_FORMAT_R64_SFLOAT:
+    outIsFloat = true;
+    break;
+  default:
+    outIsFloat = false;
+    break;
+  }
+  outBits = lvk::getBytesPerPixel(format) * 8;
+}
+
+} // namespace
+
+lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPipeline(const DataGraphPipelineDesc& desc,
+                                                                                      Result* outResult) {
+  LVK_PROFILER_FUNCTION_COLOR(LVK_PROFILER_COLOR_CREATE);
+
+  if (!LVK_VERIFY(has_ARM_data_graph_)) {
+    Result::setResult(outResult, Result::Code::RuntimeError, "VK_ARM_data_graph is not supported (see supportsDataGraphARM())");
+    return {};
+  }
+
+  const ShaderModuleState* sm = shaderModulesPool_.get(desc.smGraph);
+
+  if (!LVK_VERIFY(sm && sm->ci.pCode)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Invalid graph module");
+    return {};
+  }
+
+  if (!LVK_VERIFY(desc.inputs.size() + desc.outputs.size() <= LVK_MAX_DATA_GRAPH_TENSORS)) {
+    Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Too many tensors (see LVK_MAX_DATA_GRAPH_TENSORS)");
+    return {};
+  }
+
+  // an empty entry point selects the first graph in the module
+  const char* entryPoint = desc.entryPoint ? desc.entryPoint : "main";
+
+  DataGraphPipelineState state = {
+      .smGraph_ = desc.smGraph,
+      .debugName_ = desc.debugName ? desc.debugName : "",
+  };
+  state.tensorDescs_.insert(state.tensorDescs_.end(), desc.inputs.begin(), desc.inputs.end());
+  state.tensorDescs_.insert(state.tensorDescs_.end(), desc.outputs.begin(), desc.outputs.end());
+  for (TensorDesc& d : state.tensorDescs_) {
+    if (!LVK_VERIFY(d.rank > 0 && d.rank <= LVK_MAX_TENSOR_RANK && d.format >= Format_R_UN8 && d.format <= Format_R_F32)) {
+      Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensors need a positive rank and a single-channel format");
+      return {};
+    }
+    if (d.tiling == TensorTiling_Linear && !(getTensorFormatSupport(d.format, TensorTiling_Linear) & TensorUsageBits_DataGraph)) {
+      d.tiling = TensorTiling_Optimal;
+      std::fill(std::begin(d.strides), std::end(d.strides), 0);
+    }
+    bool hasCustomStrides = false;
+    for (uint32_t i = 0; i != d.rank; i++) {
+      if (!LVK_VERIFY(d.dimensions[i] > 0)) {
+        Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor dimensions must be positive");
+        return {};
+      }
+      hasCustomStrides = hasCustomStrides || d.strides[i];
+    }
+    if (d.tiling == TensorTiling_Linear && !hasCustomStrides) {
+      d.strides[d.rank - 1] = static_cast<int64_t>(getTensorDataSize(TensorDesc{.format = d.format, .rank = 1, .dimensions = {1}}));
+      for (uint32_t i = d.rank - 1; i != 0; i--) {
+        d.strides[i - 1] = d.strides[i] * d.dimensions[i];
+      }
+    }
+  }
+
+  auto fail = [this, &state, outResult](const char* message) -> Holder<DataGraphPipelineHandle> {
+    destroyDataGraphPipelineState(state);
+    Result::setResult(outResult, Result::Code::RuntimeError, message);
+    return {};
+  };
+
+  SpvReflectShaderModule mdl;
+  if (spvReflectCreateShaderModule(sm->ci.codeSize, sm->ci.pCode, &mdl) != SPV_REFLECT_RESULT_SUCCESS) {
+    LLOGW("Data graph `%s`: SPIRV-Reflect cannot parse the module\n", state.debugName_);
+    return fail("Cannot reflect the graph module");
+  }
+  SCOPE_EXIT {
+    spvReflectDestroyShaderModule(&mdl);
+  };
+  const SpvReflectGraphEntryPoint* graph = *entryPoint ? spvReflectGetGraphEntryPoint(&mdl, entryPoint)
+                                                       : (mdl.graph_entry_point_count ? &mdl.graph_entry_points[0] : nullptr);
+  if (!graph) {
+    LLOGW("Data graph `%s`: graph entry point `%s` not found in the module\n", state.debugName_, entryPoint);
+    return fail("Cannot reflect the graph module");
+  }
+  if (!LVK_VERIFY(desc.inputs.size() == graph->input_count && desc.outputs.size() == graph->output_count)) {
+    LLOGW("Data graph `%s`: the module declares %u inputs and %u outputs, got %zu and %zu\n",
+          state.debugName_,
+          graph->input_count,
+          graph->output_count,
+          desc.inputs.size(),
+          desc.outputs.size());
+    return fail("The number of tensors does not match the graph interface");
+  }
+  // SPIRV-Reflect stores the outputs right after the inputs in one array
+  const uint32_t numResources = graph->input_count + graph->output_count;
+  for (uint32_t i = 0; i != numResources; i++) {
+    if (!LVK_VERIFY(graph->inputs[i])) {
+      return fail("Graph interface variable is not a descriptor binding");
+    }
+    const SpvReflectDescriptorBinding& res = *graph->inputs[i];
+    const SpvReflectTypeDescription* type = res.type_description;
+    const TensorDesc& tensorDesc = state.tensorDescs_[i];
+    if (!LVK_VERIFY(tensorDesc.usage & TensorUsageBits_DataGraph)) {
+      return fail("Data graph tensors need TensorUsageBits_DataGraph");
+    }
+    if (!LVK_VERIFY(res.set == 0)) {
+      return fail("Graph modules using descriptor sets other than 0 are not supported");
+    }
+    if (!LVK_VERIFY(type && (type->type_flags & SPV_REFLECT_TYPE_FLAG_EXTERNAL_TENSOR_ARM))) {
+      return fail("Graph interface variable is not a tensor");
+    }
+    const SpvReflectTensorTraits& tensor = type->traits.tensor;
+    const bool resIsFloat = type->type_flags & SPV_REFLECT_TYPE_FLAG_FLOAT;
+    const uint32_t resElementBits = (type->type_flags & SPV_REFLECT_TYPE_FLAG_BOOL) ? 8u : type->traits.numeric.scalar.width;
+    const uint32_t resRank = tensor.rank == ~0u ? 0u : tensor.rank;
+    if (!LVK_VERIFY(resRank <= LVK_MAX_TENSOR_RANK)) {
+      return fail("Graph tensor rank is too large");
+    }
+    const bool resShaped = resRank && tensor.dims[0];
+    bool isFloat = false;
+    uint32_t elementBits = 0;
+    getTensorFormatElement(formatToVkFormat(tensorDesc.format), isFloat, elementBits);
+    const bool rankMatches = !resRank || resRank == tensorDesc.rank;
+    bool shapeMatches = !resShaped || resRank == tensorDesc.rank;
+    for (uint32_t d = 0; resShaped && shapeMatches && d < resRank; d++) {
+      shapeMatches = tensor.dims[d] == ~0u || static_cast<int64_t>(tensor.dims[d]) == tensorDesc.dimensions[d];
+    }
+    if (!LVK_VERIFY(isFloat == resIsFloat && elementBits == resElementBits && rankMatches && shapeMatches)) {
+      std::string shape;
+      for (uint32_t d = 0; resShaped && d < resRank; d++) {
+        shape += (shape.empty() ? "" : ", ") + (tensor.dims[d] == ~0u ? std::string("-1") : std::to_string(tensor.dims[d]));
+      }
+      LLOGW("Data graph `%s`: %s %u expects a %u-bit %s tensor of rank %u [%s]\n",
+            state.debugName_,
+            i < graph->input_count ? "input" : "output",
+            i < graph->input_count ? i : i - graph->input_count,
+            resElementBits,
+            resIsFloat ? "float" : "integer",
+            resRank,
+            shape.c_str());
+      return fail("A tensor does not match the graph interface");
+    }
+  }
+
+  std::vector<VkDescriptorSetLayoutBinding> bindings;
+  bindings.reserve(numResources);
+  for (uint32_t i = 0; i != numResources; i++) {
+    const uint32_t binding = graph->inputs[i]->binding;
+    bindings.push_back(lvk::getDSLBinding(binding, VK_DESCRIPTOR_TYPE_TENSOR_ARM, 1, VK_SHADER_STAGE_ALL));
+    state.bindings_.push_back(binding);
+  }
+  {
+    const VkDescriptorSetLayoutCreateInfo dslci = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .flags = 0,
+        .bindingCount = static_cast<uint32_t>(bindings.size()),
+        .pBindings = bindings.data(),
+    };
+    if (vkCreateDescriptorSetLayout(vkDevice_, &dslci, nullptr, &state.dsl_) != VK_SUCCESS) {
+      return fail("vkCreateDescriptorSetLayout() failed for the data graph module");
+    }
+    const VkPipelineLayoutCreateInfo plci = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &state.dsl_,
+    };
+    if (vkCreatePipelineLayout(vkDevice_, &plci, nullptr, &state.pipelineLayout_) != VK_SUCCESS) {
+      return fail("vkCreatePipelineLayout() failed for the data graph module");
+    }
+  }
+
+  std::vector<VkTensorDescriptionARM> resourceDescriptions(state.tensorDescs_.size());
+  std::vector<VkDataGraphPipelineResourceInfoARM> resourceInfos(state.tensorDescs_.size());
+  for (size_t i = 0; i != state.tensorDescs_.size(); i++) {
+    const TensorDesc& tensorDesc = state.tensorDescs_[i];
+    resourceDescriptions[i] = {
+        .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+        .tiling = tensorDesc.tiling == TensorTiling_Linear ? VK_TENSOR_TILING_LINEAR_ARM : VK_TENSOR_TILING_OPTIMAL_ARM,
+        .format = formatToVkFormat(tensorDesc.format),
+        .dimensionCount = tensorDesc.rank,
+        .pDimensions = tensorDesc.dimensions,
+        .pStrides = tensorDesc.tiling == TensorTiling_Linear ? tensorDesc.strides : nullptr,
+        .usage = tensorUsageToVkTensorUsage(tensorDesc.usage),
+    };
+    resourceInfos[i] = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_RESOURCE_INFO_ARM,
+        .pNext = &resourceDescriptions[i],
+        .descriptorSet = graph->inputs[i]->set,
+        .binding = graph->inputs[i]->binding,
+        .arrayElement = 0,
+    };
+  }
+  std::vector<VkTensorDescriptionARM> constantDescriptions(desc.constants.size());
+  std::vector<VkDataGraphPipelineConstantARM> constants(desc.constants.size());
+  for (size_t i = 0; i != desc.constants.size(); i++) {
+    const DataGraphConstant& c = desc.constants[i];
+    const VkFormat vkFormat = lvk::formatToVkFormat(c.format);
+    if (!LVK_VERIFY(c.data && c.rank > 0 && c.rank <= LVK_MAX_TENSOR_RANK && vkFormat != VK_FORMAT_UNDEFINED)) {
+      return fail("Invalid data graph constant");
+    }
+    constantDescriptions[i] = {
+        .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+        .tiling = VK_TENSOR_TILING_LINEAR_ARM,
+        .format = vkFormat,
+        .dimensionCount = c.rank,
+        .pDimensions = c.dimensions,
+        .pStrides = nullptr,
+        .usage = VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM,
+    };
+    constants[i] = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_CONSTANT_ARM,
+        .pNext = &constantDescriptions[i],
+        .id = c.id,
+        .pConstantData = c.data,
+    };
+  }
+  {
+    const VkDataGraphPipelineShaderModuleCreateInfoARM smci = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SHADER_MODULE_CREATE_INFO_ARM,
+        .pNext = &sm->ci,
+        .module = VK_NULL_HANDLE,
+        .pName = graph->name,
+        .pSpecializationInfo = nullptr,
+        .constantCount = static_cast<uint32_t>(constants.size()),
+        .pConstants = constants.data(),
+    };
+    const VkDataGraphPipelineCreateInfoARM ci = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_CREATE_INFO_ARM,
+        .pNext = &smci,
+        .flags = 0,
+        .layout = state.pipelineLayout_,
+        .resourceInfoCount = static_cast<uint32_t>(resourceInfos.size()),
+        .pResourceInfos = resourceInfos.data(),
+    };
+    const VkResult pipelineResult =
+        vkCreateDataGraphPipelinesARM(vkDevice_, VK_NULL_HANDLE, pipelineCache_, 1, &ci, nullptr, &state.pipeline_);
+    if (!LVK_VERIFY(pipelineResult == VK_SUCCESS)) {
+      return fail("vkCreateDataGraphPipelinesARM() failed");
+    }
+    if (!hasMLEmulationLayer_) {
+      VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_PIPELINE, (uint64_t)state.pipeline_, state.debugName_));
+    }
+  }
+
+  {
+    const VkDataGraphPipelineSessionCreateInfoARM sci = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SESSION_CREATE_INFO_ARM,
+        .flags = 0,
+        .dataGraphPipeline = state.pipeline_,
+    };
+    const VkResult sessionResult = vkCreateDataGraphPipelineSessionARM(vkDevice_, &sci, nullptr, &state.session_);
+    if (!LVK_VERIFY(sessionResult == VK_SUCCESS)) {
+      return fail("vkCreateDataGraphPipelineSessionARM() failed");
+    }
+    const VkDataGraphPipelineSessionBindPointRequirementsInfoARM bpri = {
+        .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SESSION_BIND_POINT_REQUIREMENTS_INFO_ARM,
+        .session = state.session_,
+    };
+    uint32_t numRequirements = 0;
+    VK_ASSERT(vkGetDataGraphPipelineSessionBindPointRequirementsARM(vkDevice_, &bpri, &numRequirements, nullptr));
+    std::vector<VkDataGraphPipelineSessionBindPointRequirementARM> requirements(
+        numRequirements, {.sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SESSION_BIND_POINT_REQUIREMENT_ARM});
+    VK_ASSERT(vkGetDataGraphPipelineSessionBindPointRequirementsARM(vkDevice_, &bpri, &numRequirements, requirements.data()));
+
+    for (const VkDataGraphPipelineSessionBindPointRequirementARM& req : requirements) {
+      if (req.bindPointType != VK_DATA_GRAPH_PIPELINE_SESSION_BIND_POINT_TYPE_MEMORY_ARM) {
+        continue;
+      }
+      for (uint32_t objectIndex = 0; objectIndex != req.numObjects; objectIndex++) {
+        const VkDataGraphPipelineSessionMemoryRequirementsInfoARM mri = {
+            .sType = VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SESSION_MEMORY_REQUIREMENTS_INFO_ARM,
+            .session = state.session_,
+            .bindPoint = req.bindPoint,
+            .objectIndex = objectIndex,
+        };
+        VkMemoryRequirements2 memRequirements = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
+        vkGetDataGraphPipelineSessionMemoryRequirementsARM(vkDevice_, &mri, &memRequirements);
+        if (!memRequirements.memoryRequirements.size) {
+          continue;
+        }
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkDeviceSize memoryOffset = 0;
+        if (LVK_VULKAN_USE_VMA) {
+          const VmaAllocationCreateInfo vmaAllocInfo = {
+              .usage = VMA_MEMORY_USAGE_UNKNOWN,
+              .requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+          };
+          VmaAllocation allocation = VK_NULL_HANDLE;
+          VmaAllocationInfo allocInfo = {};
+          const VkResult allocResult = vmaAllocateMemory(
+              (VmaAllocator)getVmaAllocator(), &memRequirements.memoryRequirements, &vmaAllocInfo, &allocation, &allocInfo);
+          if (!LVK_VERIFY(allocResult == VK_SUCCESS)) {
+            return fail("Cannot allocate data graph session memory");
+          }
+          state.sessionAllocations_.push_back(allocation);
+          memory = allocInfo.deviceMemory;
+          memoryOffset = allocInfo.offset;
+        } else {
+          const VkResult allocResult =
+              lvk::allocateMemory2(vkPhysicalDevice_, vkDevice_, &memRequirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &memory);
+          if (!LVK_VERIFY(allocResult == VK_SUCCESS)) {
+            return fail("Cannot allocate data graph session memory");
+          }
+          state.sessionMemory_.push_back(memory);
+        }
+        const VkBindDataGraphPipelineSessionMemoryInfoARM bindInfo = {
+            .sType = VK_STRUCTURE_TYPE_BIND_DATA_GRAPH_PIPELINE_SESSION_MEMORY_INFO_ARM,
+            .session = state.session_,
+            .bindPoint = req.bindPoint,
+            .objectIndex = objectIndex,
+            .memory = memory,
+            .memoryOffset = memoryOffset,
+        };
+        if (vkBindDataGraphPipelineSessionMemoryARM(vkDevice_, 1, &bindInfo) != VK_SUCCESS) {
+          return fail("Cannot bind data graph session memory");
+        }
+      }
+    }
+  }
+
+  {
+    const VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_TENSOR_ARM,
+                                           LVK_MAX_DATA_GRAPH_TENSOR_SETS * std::max(1u, static_cast<uint32_t>(state.tensorDescs_.size()))};
+    const VkDescriptorPoolCreateInfo dpci = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .flags = 0,
+        .maxSets = LVK_MAX_DATA_GRAPH_TENSOR_SETS,
+        .poolSizeCount = 1,
+        .pPoolSizes = &poolSize,
+    };
+    if (vkCreateDescriptorPool(vkDevice_, &dpci, nullptr, &state.dpool_) != VK_SUCCESS) {
+      return fail("Cannot create the data graph descriptor pool");
+    }
+  }
+
+  Result::setResult(outResult, Result());
+
+  return {this, dataGraphPipelinesPool_.create(std::move(state))};
+}
+
+void lvk::VulkanContext::destroy(lvk::DataGraphPipelineHandle handle) {
+  LVK_PROFILER_FUNCTION_COLOR(LVK_PROFILER_COLOR_DESTROY);
+
+  DataGraphPipelineState* state = dataGraphPipelinesPool_.get(handle);
+
+  if (!state) {
+    return;
+  }
+
+  destroyDataGraphPipelineState(*state);
+
+  dataGraphPipelinesPool_.destroy(handle);
+}
+
+void lvk::CommandBuffer::tensorBarriers(const ldr::Span<TensorHandle>& tensors,
+                                        VkPipelineStageFlags2 srcStage,
+                                        VkPipelineStageFlags2 dstStage) {
+  if (tensors.empty()) {
+    return;
+  }
+
+  LVK_PROFILER_FUNCTION_COLOR(LVK_PROFILER_COLOR_BARRIER);
+
+  const bool computeOnlyQueue = isComputeOnlyQueue();
+  srcStage = stripGraphicsStages(srcStage, computeOnlyQueue);
+  dstStage = stripGraphicsStages(dstStage, computeOnlyQueue);
+
+  if (!ctx_->has_ARM_data_graph_ || computeOnlyQueue) {
+    srcStage &= ~VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM;
+    dstStage &= ~VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM;
+  }
+
+  std::vector<VkTensorMemoryBarrierARM> barriers;
+  barriers.reserve(tensors.size());
+
+  bool aliasesBuffer = false;
+
+  for (TensorHandle handle : tensors) {
+    const lvk::VulkanTensor* tensor = ctx_->tensorsPool_.get(handle);
+    if (!LVK_VERIFY(tensor && tensor->vkTensor_)) {
+      continue;
+    }
+    barriers.push_back({
+        .sType = VK_STRUCTURE_TYPE_TENSOR_MEMORY_BARRIER_ARM,
+        .srcStageMask = srcStage,
+        .srcAccessMask = tensorAccessFlagsForStages(srcStage),
+        .dstStageMask = dstStage,
+        .dstAccessMask = tensorAccessFlagsForStages(dstStage),
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .tensor = tensor->vkTensor_,
+    });
+    aliasesBuffer = aliasesBuffer || tensor->aliasBuffer_.valid();
+    // tensors access the memory of an aliased texture in its own layout
+    const lvk::VulkanImage* img = ctx_->texturesPool_.get(tensor->aliasTexture_);
+    if (img && img->vkImageLayout_ != VK_IMAGE_LAYOUT_TENSOR_ALIASING_ARM) {
+      img->transitionLayout(wrapper_->cmdBuf_,
+                            VK_IMAGE_LAYOUT_TENSOR_ALIASING_ARM,
+                            VkImageSubresourceRange{
+                                .aspectMask = img->getImageAspectFlags(),
+                                .levelCount = VK_REMAINING_MIP_LEVELS,
+                                .layerCount = VK_REMAINING_ARRAY_LAYERS,
+                            },
+                            {},
+                            computeOnlyQueue);
+    }
+  }
+
+  if (barriers.empty()) {
+    return;
+  }
+
+  const VkTensorDependencyInfoARM tensorDependencyInfo = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_DEPENDENCY_INFO_ARM,
+      .tensorMemoryBarrierCount = static_cast<uint32_t>(barriers.size()),
+      .pTensorMemoryBarriers = barriers.data(),
+  };
+  // tensor barriers do not cover accesses to the same memory through an aliased buffer
+  const VkMemoryBarrier2 aliasBarrier = {
+      .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+      .srcStageMask = srcStage,
+      .srcAccessMask = tensorAccessFlagsForStages(srcStage),
+      .dstStageMask = dstStage,
+      .dstAccessMask = tensorAccessFlagsForStages(dstStage),
+  };
+  const VkDependencyInfo dependencyInfo = {
+      .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+      .pNext = &tensorDependencyInfo,
+      .memoryBarrierCount = aliasesBuffer ? 1u : 0u,
+      .pMemoryBarriers = &aliasBarrier,
+  };
+  vkCmdPipelineBarrier2(wrapper_->cmdBuf_, &dependencyInfo);
+}
+
+void lvk::CommandBuffer::cmdCopyTensor(TensorHandle src, TensorHandle dst) {
+  LVK_PROFILER_FUNCTION();
+
+  const lvk::VulkanTensor* srcTensor = ctx_->tensorsPool_.get(src);
+  const lvk::VulkanTensor* dstTensor = ctx_->tensorsPool_.get(dst);
+
+  if (!LVK_VERIFY(srcTensor && srcTensor->vkTensor_ && dstTensor && dstTensor->vkTensor_)) {
+    return;
+  }
+  LVK_ASSERT_MSG(srcTensor->vkUsageFlags_ & VK_TENSOR_USAGE_TRANSFER_SRC_BIT_ARM, "The source tensor needs TensorUsageBits_TransferSrc");
+  LVK_ASSERT_MSG(dstTensor->vkUsageFlags_ & VK_TENSOR_USAGE_TRANSFER_DST_BIT_ARM,
+                 "The destination tensor needs TensorUsageBits_TransferDst");
+  if (!LVK_VERIFY(srcTensor->rank_ == dstTensor->rank_ && srcTensor->vkFormat_ == dstTensor->vkFormat_)) {
+    return;
+  }
+  uint64_t offsets[LVK_MAX_TENSOR_RANK] = {};
+  uint64_t extent[LVK_MAX_TENSOR_RANK] = {};
+  for (uint32_t i = 0; i != srcTensor->rank_; i++) {
+    if (!LVK_VERIFY(srcTensor->dimensions_[i] == dstTensor->dimensions_[i])) {
+      return;
+    }
+    extent[i] = static_cast<uint64_t>(srcTensor->dimensions_[i]);
+  }
+
+  tensorBarriers({src, dst}, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT);
+
+  const VkTensorCopyARM region = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_COPY_ARM,
+      .dimensionCount = srcTensor->rank_,
+      .pSrcOffset = offsets,
+      .pDstOffset = offsets,
+      .pExtent = extent,
+  };
+  const VkCopyTensorInfoARM copyInfo = {
+      .sType = VK_STRUCTURE_TYPE_COPY_TENSOR_INFO_ARM,
+      .srcTensor = srcTensor->vkTensor_,
+      .dstTensor = dstTensor->vkTensor_,
+      .regionCount = 1,
+      .pRegions = &region,
+  };
+  vkCmdCopyTensorARM(wrapper_->cmdBuf_, &copyInfo);
+
+  tensorBarriers({src, dst}, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+}
+
+void lvk::CommandBuffer::cmdDispatchDataGraph(DataGraphPipelineHandle handle,
+                                              const ldr::Span<const TensorHandle>& inputs,
+                                              const ldr::Span<const TensorHandle>& outputs,
+                                              const Dependencies& deps) {
+  LVK_PROFILER_FUNCTION();
+  LVK_PROFILER_GPU_ZONE("cmdDispatchDataGraph()", ctx_, wrapper_->cmdBuf_, LVK_PROFILER_COLOR_CMD_DISPATCH);
+
+  LVK_ASSERT(!isRendering_);
+
+  DataGraphPipelineState* state = ctx_->dataGraphPipelinesPool_.get(handle);
+
+  if (!LVK_VERIFY(state && state->pipeline_ && state->session_)) {
+    return;
+  }
+  LVK_ASSERT_MSG(!isComputeOnlyQueue(), "Data graphs are dispatched on the graphics queue");
+
+  TensorHandle tensors[LVK_MAX_DATA_GRAPH_TENSORS] = {};
+  const size_t numTensors = inputs.size() + outputs.size();
+  if (!LVK_VERIFY(numTensors == state->tensorDescs_.size())) {
+    return;
+  }
+  std::copy(inputs.begin(), inputs.end(), tensors);
+  std::copy(outputs.begin(), outputs.end(), tensors + inputs.size());
+
+  // linear tensors the data graph cannot use are replaced with their optimally tiled copies
+  TensorHandle graphTensors[LVK_MAX_DATA_GRAPH_TENSORS] = {};
+  for (size_t i = 0; i != numTensors; i++) {
+    const VulkanTensor* tensor = ctx_->tensorsPool_.get(tensors[i]);
+    graphTensors[i] = tensor && tensor->optimalTensor_.valid() ? tensor->optimalTensor_ : tensors[i];
+  }
+
+  for (size_t i = 0; i != numTensors; i++) {
+    const VulkanTensor* tensor = ctx_->tensorsPool_.get(graphTensors[i]);
+    if (!LVK_VERIFY(tensor && tensor->vkTensorView_)) {
+      return;
+    }
+    const TensorDesc& d = state->tensorDescs_[i];
+    bool matches = tensor->vkFormat_ == formatToVkFormat(d.format) && tensor->rank_ == d.rank &&
+                   tensor->isLinear() == (d.tiling == TensorTiling_Linear) && (tensor->vkUsageFlags_ & VK_TENSOR_USAGE_DATA_GRAPH_BIT_ARM);
+    for (uint32_t k = 0; matches && k != d.rank; k++) {
+      matches = tensor->dimensions_[k] == d.dimensions[k] && (!tensor->isLinear() || tensor->strides_[k] == d.strides[k]);
+    }
+    if (!LVK_VERIFY(matches)) {
+      LLOGW("Data graph `%s`: tensor %zu does not match the description the pipeline was created with\n", state->debugName_, i);
+      return;
+    }
+  }
+
+  const VkDescriptorSet dset = ctx_->getTensorDescriptorSet(*state, {graphTensors, numTensors});
+  if (!LVK_VERIFY(dset)) {
+    return;
+  }
+
+  addCrossQueueDependencies(deps);
+
+  const VkPipelineStageFlags2 srcStages = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM;
+  for (size_t i = 0; i != inputs.size(); i++) {
+    if (graphTensors[i] != tensors[i]) {
+      cmdCopyTensor(tensors[i], graphTensors[i]);
+    }
+  }
+  tensorBarriers({graphTensors, numTensors}, srcStages, VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM);
+  std::vector<TensorHandle> depTensors;
+  for (const TensorHandle tensor : deps.tensors) {
+    if (std::find(tensors, tensors + numTensors, tensor) == tensors + numTensors) {
+      depTensors.push_back(tensor);
+    }
+  }
+  tensorBarriers({depTensors.data(), depTensors.size()}, srcStages, VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM);
+
+  vkCmdBindPipeline(wrapper_->cmdBuf_, VK_PIPELINE_BIND_POINT_DATA_GRAPH_ARM, state->pipeline_);
+  vkCmdBindDescriptorSets(wrapper_->cmdBuf_, VK_PIPELINE_BIND_POINT_DATA_GRAPH_ARM, state->pipelineLayout_, 0, 1, &dset, 0, nullptr);
+  vkCmdDispatchDataGraphARM(wrapper_->cmdBuf_, state->session_, nullptr);
+
+  for (size_t i = inputs.size(); i != numTensors; i++) {
+    if (graphTensors[i] != tensors[i]) {
+      cmdCopyTensor(graphTensors[i], tensors[i]);
+    }
+  }
+
+  lastPipelineBound_ = VK_NULL_HANDLE;
 }

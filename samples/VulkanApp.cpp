@@ -277,6 +277,26 @@ static void resize_callback(ANativeActivity* activity, ANativeWindow* window) {
 }
 
 } // extern "C"
+
+void runAndroidMain(android_app* androidApp, void (*vulkanAppMain)(android_app* androidApp, int argc, char* argv[])) {
+  // argv[0] is the package name (the OBB directory is `.../Android/obb/<package>`), the rest are the words of `args.txt`
+  const char* obbPath = androidApp->activity->obbPath;
+  std::vector<std::string> args = {obbPath ? std::filesystem::path(obbPath).filename().string() : std::string()};
+  if (FILE* f = obbPath ? fopen((std::string(obbPath) + "/args.txt").c_str(), "r") : nullptr) {
+    char arg[512];
+    while (fscanf(f, "%511s", arg) == 1) {
+      args.push_back(arg);
+    }
+    fclose(f);
+  }
+  std::vector<char*> argv;
+  argv.reserve(args.size() + 1);
+  for (std::string& arg : args) {
+    argv.push_back(arg.data());
+  }
+  argv.push_back(nullptr);
+  vulkanAppMain(androidApp, static_cast<int>(args.size()), argv.data());
+}
 #elif LVK_WITH_SDL3
 double glfwGetTime() {
   return static_cast<double>(SDL_GetTicks()) * 0.001;
@@ -284,10 +304,10 @@ double glfwGetTime() {
 #endif // ANDROID
 
 #if defined(ANDROID)
-VulkanApp::VulkanApp(android_app* androidApp, const VulkanAppConfig& cfg) : androidApp_(androidApp), cfg_(cfg) {
-  const char* logFileName = nullptr;
+VulkanApp::VulkanApp(android_app* androidApp, int argc, char* argv[], const VulkanAppConfig& cfg) : androidApp_(androidApp), cfg_(cfg) {
 #else
 VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(cfg) {
+#endif // ANDROID
   const char* logFileName = nullptr;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--headless")) {
@@ -322,9 +342,12 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
       } else {
         LLOGW("Specify a value for `--height <pixels>`");
       }
+    } else if (!strcmp(argv[i], "--no-ml-emulation")) {
+      for (const char*& layer : cfg_.contextConfig.layers) {
+        layer = layer && !strncmp(layer, "VK_LAYER_ML_", 12) ? nullptr : layer;
+      }
     }
   }
-#endif // ANDROID
 #if defined(LVK_WITH_MINILOG)
   minilog::initialize(logFileName,
                       {
@@ -333,6 +356,22 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
                       });
 #endif
 
+#if defined(LVK_ML_EMULATION_LAYER_PATH)
+  // let the Vulkan loader find the Arm ML Emulation Layer built by CMake (samples enable it via `ContextConfig::layers`)
+  {
+    const char* existingPaths = std::getenv("VK_ADD_LAYER_PATH");
+#if defined(_WIN32)
+    const std::string paths = existingPaths && *existingPaths ? std::string(LVK_ML_EMULATION_LAYER_PATH ";") + existingPaths
+                                                              : std::string(LVK_ML_EMULATION_LAYER_PATH);
+    _putenv_s("VK_ADD_LAYER_PATH", paths.c_str());
+#else
+    const std::string paths = existingPaths && *existingPaths ? std::string(LVK_ML_EMULATION_LAYER_PATH ":") + existingPaths
+                                                              : std::string(LVK_ML_EMULATION_LAYER_PATH);
+    setenv("VK_ADD_LAYER_PATH", paths.c_str(), 1);
+#endif // _WIN32
+  }
+#endif // LVK_ML_EMULATION_LAYER_PATH
+
   // we use minilog
   fpsCounter_.printFPS_ = false;
 
@@ -340,12 +379,25 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
   {
     using namespace std::filesystem;
 #if defined(ANDROID)
-    if (const char* externalStorage = std::getenv("EXTERNAL_STORAGE")) {
-      folderThirdParty_ = (path(externalStorage) / "LVK" / "deps" / "src").string() + "/";
-      folderContentRoot_ = (path(externalStorage) / "LVK" / "content").string() + "/";
-      tarBasePath_ = (path(externalStorage) / "LVK").string() + "/";
-      const std::string tarPath = (path(externalStorage) / "LVK" / "lvk_content.tar").string();
-      tarReader_ = std::make_unique<TarFileReader>(tarPath.c_str());
+    // the content archive is this app's OBB (`main.<versionCode>.<package>.obb`, see `deploy_content_android.py --obb`)
+    // or the shared `$EXTERNAL_STORAGE/LVK/lvk_content.tar`
+    path root;
+    path archive;
+    if (const char* obbPath = androidApp_->activity->obbPath) {
+      root = obbPath;
+      archive = root / ("main.1." + root.filename().string() + ".obb");
+    }
+    std::error_code ec;
+    if (!exists(archive, ec)) {
+      const char* externalStorage = std::getenv("EXTERNAL_STORAGE");
+      root = externalStorage ? path(externalStorage) / "LVK" : path();
+      archive = root / "lvk_content.tar";
+    }
+    if (!root.empty()) {
+      folderThirdParty_ = (root / "deps" / "src").string() + "/";
+      folderContentRoot_ = (root / "content").string() + "/";
+      tarBasePath_ = root.string() + "/";
+      tarReader_ = std::make_unique<TarFileReader>(archive.string().c_str());
     }
 #elif defined(LVK_PROJECT_ROOT_PATH)
     path dir = current_path();

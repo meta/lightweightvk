@@ -5,12 +5,16 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.27)
 
 project(LVKLibrary CXX C)
 
 file(GLOB SRC_FILES LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.cpp)
 file(GLOB HEADER_FILES LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.h)
+if(NOT LVK_WITH_TENSORS)
+  list(REMOVE_ITEM SRC_FILES HelpersVgf.cpp)
+  list(REMOVE_ITEM HEADER_FILES HelpersVgf.h)
+endif()
 if(APPLE)
   file(GLOB SRC_FILES_MM LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.mm)
   list(APPEND SRC_FILES ${SRC_FILES_MM})

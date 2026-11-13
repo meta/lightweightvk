@@ -119,8 +119,12 @@ constexpr TextureFormatProperties properties[] = {
     PROPS(ETC2_RGB8, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(ETC2_SRGB8, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(EAC_RG11, 16, .blockWidth = 4, .blockHeight = 4, .compressed = true),
+    PROPS(BC1_RGB, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
+    PROPS(BC1_SRGB, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(BC1_RGBA, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(BC1_SRGBA, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
+    PROPS(BC2_RGBA, 16, .blockWidth = 4, .blockHeight = 4, .compressed = true),
+    PROPS(BC2_SRGBA, 16, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(BC3_RGBA, 16, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(BC3_SRGBA, 16, .blockWidth = 4, .blockHeight = 4, .compressed = true),
     PROPS(BC4_R, 8, .blockWidth = 4, .blockHeight = 4, .compressed = true),
@@ -301,6 +305,32 @@ void lvk::destroy(lvk::IContext* ctx, lvk::AccelStructHandle handle) {
   if (ctx) {
     ctx->destroy(handle);
   }
+}
+
+void lvk::destroy(lvk::IContext* ctx, lvk::TensorHandle handle) {
+  if (ctx) {
+    ctx->destroy(handle);
+  }
+}
+
+void lvk::destroy(lvk::IContext* ctx, lvk::DataGraphPipelineHandle handle) {
+  if (ctx) {
+    ctx->destroy(handle);
+  }
+}
+
+uint64_t lvk::getTensorNumElements(const TensorDesc& desc) {
+  LVK_ASSERT(desc.rank > 0 && desc.rank <= LVK_MAX_TENSOR_RANK);
+
+  uint64_t numElements = 1;
+  for (uint32_t i = 0; i != desc.rank; i++) {
+    numElements *= static_cast<uint64_t>(desc.dimensions[i]);
+  }
+  return numElements;
+}
+
+uint64_t lvk::getTensorDataSize(const TensorDesc& desc) {
+  return getTensorNumElements(desc) * properties[desc.format].bytesPerBlock;
 }
 
 // Logs GLSL shaders with line numbers annotation

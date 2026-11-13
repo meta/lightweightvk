@@ -66,8 +66,8 @@ On MacOS, `KosmicKrisp` and `VulkanSDK 1.4.363+` are required.
 Before building, run the deployment scripts:
 
 ```
-python3 deploy_content.py
 python3 deploy_deps.py
+python3 deploy_content.py
 ```
 
 These scripts download external third-party dependencies. Please check [LICENSE.md](./LICENSE.md) for the full list.
@@ -120,6 +120,12 @@ Before running demo apps on your device, connect the device to a desktop machine
 
 ```
 python3 deploy_content_android.py
+```
+
+All demo apps share this content. Alternatively, it can be pushed as an OBB of selected demo apps, which then use their own copy:
+
+```
+python3 deploy_content_android.py --obb org.lvk.samples.lvk_001_HelloTriangle
 ```
 
 > NOTE: To run demos on an Android device, it should support Vulkan 1.3. Please check https://vulkan.gpuinfo.org/listdevices.php?platform=android

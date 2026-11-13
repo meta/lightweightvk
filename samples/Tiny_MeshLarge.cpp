@@ -142,7 +142,9 @@ struct Material {
    int texAmbient;
    int texDiffuse;
    int texAlpha;
-   int padding;
+   int texSpecular;
+   int texNormal;
+   int padding[3];
 };
 
 layout(std430, buffer_reference) readonly buffer PerFrame {
@@ -264,7 +266,9 @@ struct Material {
   int texAmbient;
   int texDiffuse;
   int texAlpha;
-  int padding;
+  int texSpecular;
+  int texNormal;
+  int padding[3];
 };
 
 struct PerVertex {

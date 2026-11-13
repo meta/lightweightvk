@@ -303,10 +303,18 @@ VkFormat lvk::formatToVkFormat(lvk::Format format) {
     return VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK;
   case lvk::Format_EAC_RG11:
     return VK_FORMAT_EAC_R11G11_UNORM_BLOCK;
+  case lvk::Format_BC1_RGB:
+    return VK_FORMAT_BC1_RGB_UNORM_BLOCK;
+  case lvk::Format_BC1_SRGB:
+    return VK_FORMAT_BC1_RGB_SRGB_BLOCK;
   case lvk::Format_BC1_RGBA:
     return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
   case lvk::Format_BC1_SRGBA:
     return VK_FORMAT_BC1_RGBA_SRGB_BLOCK;
+  case lvk::Format_BC2_RGBA:
+    return VK_FORMAT_BC2_UNORM_BLOCK;
+  case lvk::Format_BC2_SRGBA:
+    return VK_FORMAT_BC2_SRGB_BLOCK;
   case lvk::Format_BC3_RGBA:
     return VK_FORMAT_BC3_UNORM_BLOCK;
   case lvk::Format_BC3_SRGBA:
@@ -476,10 +484,18 @@ lvk::Format lvk::vkFormatToFormat(VkFormat format) {
     return Format_BC3_SRGBA;
   case VK_FORMAT_D16_UNORM:
     return Format_Z_UN16;
+  case VK_FORMAT_BC1_RGB_UNORM_BLOCK:
+    return Format_BC1_RGB;
+  case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
+    return Format_BC1_SRGB;
   case VK_FORMAT_BC1_RGBA_UNORM_BLOCK:
     return Format_BC1_RGBA;
   case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
     return Format_BC1_SRGBA;
+  case VK_FORMAT_BC2_UNORM_BLOCK:
+    return Format_BC2_RGBA;
+  case VK_FORMAT_BC2_SRGB_BLOCK:
+    return Format_BC2_SRGBA;
   case VK_FORMAT_BC4_UNORM_BLOCK:
     return Format_BC4_R;
   case VK_FORMAT_BC5_UNORM_BLOCK:
@@ -1295,12 +1311,10 @@ VkPipelineShaderStageCreateInfo lvk::getPipelineShaderStageCreateInfo(VkShaderSt
   };
 }
 
-namespace {
-
-uint32_t findMemoryType(VkPhysicalDevice physDev,
-                        uint32_t memoryTypeBits,
-                        VkMemoryPropertyFlags flags,
-                        VkMemoryPropertyFlags* outMemoryProperties = nullptr) {
+uint32_t lvk::findMemoryType(VkPhysicalDevice physDev,
+                             uint32_t memoryTypeBits,
+                             VkMemoryPropertyFlags flags,
+                             VkMemoryPropertyFlags* outMemoryProperties) {
   VkPhysicalDeviceMemoryProperties2 props = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2,
   };
@@ -1326,18 +1340,18 @@ uint32_t findMemoryType(VkPhysicalDevice physDev,
   return 0;
 }
 
-} // namespace
-
 VkResult lvk::allocateMemory2(VkPhysicalDevice physDev,
                               VkDevice device,
                               const VkMemoryRequirements2* memRequirements,
                               VkMemoryPropertyFlags props,
                               VkDeviceMemory* outMemory,
-                              VkMemoryPropertyFlags* outMemoryProperties) {
+                              VkMemoryPropertyFlags* outMemoryProperties,
+                              const void* pNext) {
   assert(memRequirements);
 
   const VkMemoryAllocateFlagsInfo memoryAllocateFlagsInfo = {
       .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO,
+      .pNext = pNext,
       .flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT_KHR,
   };
   const VkMemoryAllocateInfo ai = {

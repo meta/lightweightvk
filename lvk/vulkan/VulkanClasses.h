@@ -416,6 +416,56 @@ struct AccelerationStructure {
   VkAccelerationStructureTrianglesOpacityMicromapKHR opacityMicromap = {};
 };
 
+struct VulkanTensor final {
+  // clang-format off
+  [[nodiscard]] inline bool isMapped() const { return mappedPtr_ != nullptr; }
+  [[nodiscard]] inline bool isLinear() const { return vkTiling_ == VK_TENSOR_TILING_LINEAR_ARM; }
+  // clang-format on
+
+  VkTensorARM vkTensor_ = VK_NULL_HANDLE;
+  VkTensorViewARM vkTensorView_ = VK_NULL_HANDLE;
+  VkDeviceMemory vkMemory_ = VK_NULL_HANDLE;
+  VkDeviceSize vkMemoryOffset_ = 0;
+  VmaAllocation vmaAllocation_ = VK_NULL_HANDLE;
+  VkFormat vkFormat_ = VK_FORMAT_UNDEFINED;
+  VkTensorTilingARM vkTiling_ = VK_TENSOR_TILING_OPTIMAL_ARM;
+  VkTensorUsageFlagsARM vkUsageFlags_ = 0;
+  VkMemoryPropertyFlags vkMemFlags_ = 0;
+  uint32_t rank_ = 0;
+  int64_t dimensions_[LVK_MAX_TENSOR_RANK] = {};
+  int64_t strides_[LVK_MAX_TENSOR_RANK] = {};
+  uint64_t dataSize_ = 0;
+  uint32_t elementSize_ = 0;
+  void* mappedPtr_ = nullptr;
+  bool isCoherentMemory_ = false;
+  // the tensor is bound to the memory of one of these and does not own it
+  TextureHandle aliasTexture_;
+  BufferHandle aliasBuffer_;
+  uint64_t aliasBufferOffset_ = 0;
+  // owned optimally tiled copy for data graphs when this linear tensor cannot be used by them (see createTensorBufferAliasing())
+  TensorHandle optimalTensor_;
+};
+
+struct DataGraphPipelineState final {
+  ShaderModuleHandle smGraph_;
+  std::vector<TensorDesc> tensorDescs_; // inputs, then outputs
+  std::vector<uint32_t> bindings_;
+  // descriptor sets for every distinct combination of tensors the pipeline was dispatched with
+  struct TensorSet final {
+    TensorHandle tensors[LVK_MAX_DATA_GRAPH_TENSORS] = {};
+    VkDescriptorSet dset = VK_NULL_HANDLE;
+  };
+  std::vector<TensorSet> tensorSets_;
+  VkDescriptorSetLayout dsl_ = VK_NULL_HANDLE;
+  VkDescriptorPool dpool_ = VK_NULL_HANDLE;
+  VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
+  VkPipeline pipeline_ = VK_NULL_HANDLE;
+  VkDataGraphPipelineSessionARM session_ = VK_NULL_HANDLE;
+  std::vector<VkDeviceMemory> sessionMemory_;
+  std::vector<VmaAllocation> sessionAllocations_;
+  const char* debugName_ = "";
+};
+
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class CommandBuffer final : public ICommandBuffer {
  public:
@@ -506,6 +556,11 @@ class CommandBuffer final : public ICommandBuffer {
   void cmdGenerateMipmap(TextureHandle handle) override;
   void cmdUpdateTLAS(AccelStructHandle handle, BufferHandle instancesBuffer) override;
   void cmdUpdateBLAS(const ldr::Span<AccelStructHandle>& handles) override;
+  void cmdCopyTensor(TensorHandle src, TensorHandle dst) override;
+  void cmdDispatchDataGraph(DataGraphPipelineHandle handle,
+                            const ldr::Span<const TensorHandle>& inputs,
+                            const ldr::Span<const TensorHandle>& outputs,
+                            const Dependencies& deps) override;
 
   operator VkCommandBuffer() const
 #if defined(LVK_WITH_RAW_VULKAN)
@@ -529,6 +584,7 @@ class CommandBuffer final : public ICommandBuffer {
                      VkPipelineStageFlags2 dstStage,
                      VkDeviceSize offset = 0,
                      VkDeviceSize size = VK_WHOLE_SIZE);
+  void tensorBarriers(const ldr::Span<TensorHandle>& tensors, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage);
 
   void addCrossQueueDependencies(const Dependencies& deps);
   // Completes a cross-queue ownership transfer for `img` if the producing queue armed one; returns true if an acquire was emitted
@@ -647,6 +703,17 @@ class VulkanContext final : public IContext {
   Holder<QueryPoolHandle> createQueryPool(uint32_t numQueries, const char* debugName, Result* outResult) override;
 
   Holder<AccelStructHandle> createAccelerationStructure(const AccelStructDesc& desc, Result* outResult) override;
+  Holder<TensorHandle> createTensor(const TensorDesc& desc, const char* debugName, Result* outResult) override;
+  Holder<TensorHandle> createTensorBufferAliasing(BufferHandle buffer,
+                                                  uint64_t bufferOffset,
+                                                  const TensorDesc& desc,
+                                                  const char* debugName,
+                                                  Result* outResult) override;
+  Holder<TensorHandle> createTensorTextureAliasing(TextureHandle texture,
+                                                   const TensorDesc& desc,
+                                                   const char* debugName,
+                                                   Result* outResult) override;
+  Holder<DataGraphPipelineHandle> createDataGraphPipeline(const DataGraphPipelineDesc& desc, Result* outResult) override;
 
   void destroy(ComputePipelineHandle handle) override;
   void destroy(RenderPipelineHandle handle) override;
@@ -657,6 +724,8 @@ class VulkanContext final : public IContext {
   void destroy(TextureHandle handle) override;
   void destroy(QueryPoolHandle handle) override;
   void destroy(AccelStructHandle handle) override;
+  void destroy(TensorHandle handle) override;
+  void destroy(DataGraphPipelineHandle handle) override;
   void destroy(Framebuffer& fb) override;
 
   uint64_t gpuAddress(AccelStructHandle handle) const override;
@@ -670,6 +739,10 @@ class VulkanContext final : public IContext {
 
   Result upload(TextureHandle handle, const TextureRangeDesc& range, const void* data, uint32_t bufferRowLength = 0) override;
   Result download(TextureHandle handle, const TextureRangeDesc& range, void* outData) override;
+  Result upload(TensorHandle handle, const void* data, size_t size, size_t offset) override;
+  Result download(TensorHandle handle, void* data, size_t size, size_t offset) override;
+  uint8_t* getMappedPtr(TensorHandle handle) const override;
+  TensorDesc getTensorDesc(TensorHandle handle) const override;
   Dimensions getDimensions(TextureHandle handle) const override;
   float getAspectRatio(TextureHandle handle) const override;
   Format getFormat(TextureHandle handle) const override;
@@ -729,6 +802,8 @@ class VulkanContext final : public IContext {
                : 1u;
   }
   [[nodiscard]] size_t getPipelineCacheData(void* outData, size_t dataSize) const override;
+  [[nodiscard]] TensorProperties getTensorProperties() const override;
+  [[nodiscard]] TensorUsageFlags getTensorFormatSupport(Format format, TensorTiling tiling) const override;
 
   double getTimestampPeriodToMs() const override;
   bool getQueryPoolResults(QueryPoolHandle pool, uint32_t firstQuery, uint32_t queryCount, size_t dataSize, void* outData, size_t stride)
@@ -826,6 +901,14 @@ class VulkanContext final : public IContext {
   void waitDeferredTasks();
   void generateMipmap(TextureHandle handle) const;
   lvk::Result growDescriptorPool(VulkanContext::DescriptorSet& dset, uint32_t maxTextures, uint32_t maxSamplers, uint32_t maxAccelStructs);
+  Holder<TensorHandle> createTensorImpl(const TensorDesc& desc,
+                                        BufferHandle aliasBuffer,
+                                        uint64_t aliasOffset,
+                                        TextureHandle aliasTexture,
+                                        const char* debugName,
+                                        Result* outResult);
+  VkDescriptorSet getTensorDescriptorSet(DataGraphPipelineState& state, const ldr::Span<const TensorHandle>& tensors);
+  void destroyDataGraphPipelineState(DataGraphPipelineState& state);
   ShaderModuleState createShaderModuleFromSPIRV(const void* spirv, size_t numBytes, const char* debugName, Result* outResult) const;
   ShaderModuleState createShaderModuleFromGLSL(ShaderStage stage,
                                                const char* source,
@@ -857,10 +940,18 @@ class VulkanContext final : public IContext {
                                    std::vector<VkMicromapUsageKHR>& outUsageCounts,
                                    VkAccelerationStructureBuildSizesInfoKHR& outSizesInfo) const;
   void createDummyTLAS();
+  TensorHandle createTensor(const VkTensorDescriptionARM& description,
+                            VkMemoryPropertyFlags memFlags,
+                            BufferHandle aliasBuffer,
+                            uint64_t aliasOffset,
+                            TextureHandle aliasTexture,
+                            const char* debugName,
+                            Result* outResult);
 
  private:
   friend class lvk::VulkanSwapchain;
   friend class lvk::VulkanStagingDevice;
+  friend class lvk::CommandBuffer;
 
   VkInstance vkInstance_ = VK_NULL_HANDLE;
   VkDebugUtilsMessengerEXT vkDebugUtilsMessenger_ = VK_NULL_HANDLE;
@@ -896,6 +987,8 @@ class VulkanContext final : public IContext {
   // queried (not chained by default) - only added to vkFeatures10_ when VK_ARM_tensors / VK_ARM_data_graph are supported
   VkPhysicalDeviceTensorFeaturesARM vkTensorFeatures_ = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TENSOR_FEATURES_ARM};
   VkPhysicalDeviceDataGraphFeaturesARM vkDataGraphFeatures_ = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DATA_GRAPH_FEATURES_ARM};
+  VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR vkComputeShaderDerivativesFeatures_ = {
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
   // only queried when VK_KHR_opacity_micromap is supported
   VkPhysicalDeviceOpacityMicromapPropertiesKHR opacityMicromapProperties_ = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_PROPERTIES_KHR};
@@ -983,6 +1076,7 @@ class VulkanContext final : public IContext {
   bool has_EXT_shader_replicated_composites_ = false;
   bool has_EXT_fragment_shader_interlock_ = false;
   bool has_MVK_macos_surface_ = false;
+  bool has_KHR_compute_shader_derivatives_ = false;
   bool has_KHR_shared_presentable_image_ = false;
   bool has_KHR_present_mode_fifo_latest_ready_ = false;
   bool has_KHR_maintenance6_ = false; // promoted to Vulkan 1.4
@@ -993,6 +1087,7 @@ class VulkanContext final : public IContext {
   bool has_EXT_dynamic_rendering_unused_attachments_ = false;
   bool has_ARM_tensors_ = false;
   bool has_ARM_data_graph_ = false;
+  bool hasMLEmulationLayer_ = false;
   // VK_EXT_host_image_copy
   bool hostImageCopyToShaderReadOnly_ = false; // SHADER_READ_ONLY_OPTIMAL is a usable copy destination
   bool hostImageCopyToGeneral_ = false; // GENERAL is a usable copy destination (for images which cannot be sampled)
@@ -1016,6 +1111,8 @@ class VulkanContext final : public IContext {
   ldr::Pool<lvk::Texture, lvk::VulkanImage> texturesPool_;
   ldr::Pool<lvk::QueryPool, VkQueryPool> queriesPool_;
   ldr::Pool<lvk::AccelerationStructure, lvk::AccelerationStructure> accelStructuresPool_;
+  ldr::Pool<lvk::Tensor, lvk::VulkanTensor> tensorsPool_;
+  ldr::Pool<lvk::DataGraphPipeline, lvk::DataGraphPipelineState> dataGraphPipelinesPool_;
 };
 
 } // namespace lvk
