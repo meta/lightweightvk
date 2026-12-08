@@ -11,7 +11,6 @@
 
 #include "lvk/vulkan/VulkanClasses.h"
 
-#include <cmath>
 #include <filesystem>
 
 #include <ldrutils/lutils/ScopeExit.h>
@@ -228,7 +227,7 @@ VULKAN_APP_MAIN {
 
   // clang-format off
   // icosahedron
-  const float t = (1.0f + std::sqrt(5.0f)) / 2.0f;
+  const float t = (1.0f + sqrtf(5.0f)) / 2.0f;
   const VertexPosUvw vertexData[] = {
     {{-1,  t, 0}, {0, 1, 0}},
     {{ 1,  t, 0}, {1, 1, 0}},
@@ -295,7 +294,7 @@ VULKAN_APP_MAIN {
     texture0_ = ctx->createTexture({
         .type = lvk::TextureType_2D,
         .format = lvk::Format_BGRA_UN8,
-        .dimensions = {.width = texWidth, .height = texHeight},
+        .dimensions = {texWidth, texHeight},
         .usage = lvk::TextureUsageBits_Sampled,
         .data = pixels.data(),
         .debugName = "XOR pattern",
@@ -315,7 +314,7 @@ VULKAN_APP_MAIN {
     int32_t texWidth = 0;
     int32_t texHeight = 0;
     int32_t channels = 0;
-    uint8_t* pixels = stbi_load_from_memory(fileData.data(), static_cast<int>(fileData.size()), &texWidth, &texHeight, &channels, 4);
+    uint8_t* pixels = stbi_load_from_memory(fileData.data(), (int)fileData.size(), &texWidth, &texHeight, &channels, 4);
     SCOPE_EXIT {
       stbi_image_free(pixels);
     };
@@ -325,7 +324,7 @@ VULKAN_APP_MAIN {
     texture1_ = ctx->createTexture({
         .type = lvk::TextureType_2D,
         .format = lvk::Format_RGBA_UN8,
-        .dimensions = {.width = static_cast<uint32_t>(texWidth), .height = static_cast<uint32_t>(texHeight)},
+        .dimensions = {(uint32_t)texWidth, (uint32_t)texHeight},
         .usage = lvk::TextureUsageBits_Sampled,
         .data = pixels,
         .debugName = "wood_polished_01_diff.png",
@@ -340,7 +339,6 @@ VULKAN_APP_MAIN {
   }
 
   auto presentModeToString = [](lvk::PresentMode mode) {
-    // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
     switch (mode) {
     case lvk::PresentMode_FIFO:
       return "FIFO (V-Sync)";
@@ -388,7 +386,7 @@ VULKAN_APP_MAIN {
 
 #if !defined(ANDROID)
 #if LVK_WITH_GLFW
-  app.addKeyCallback([](GLFWwindow* /*window*/, int key, int, int action, int) {
+  app.addKeyCallback([](GLFWwindow* window, int key, int, int action, int) {
     if (key == GLFW_KEY_T && action == GLFW_PRESS) {
       texture1_.reset();
     }
@@ -402,14 +400,14 @@ VULKAN_APP_MAIN {
 #endif
 #endif // !ANDROID
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     LVK_PROFILER_FUNCTION();
 
-    const float fov = static_cast<float>(45.0f * (M_PI / 180.0f));
+    const float fov = float(45.0f * (M_PI / 180.0f));
     const PerFrame perFrame = {
         .proj = glm::perspectiveLH(fov, views[0].aspectRatio, 0.1f, 100.0f),
         // place the "camera" behind the objects, the distance depends on the total number of objects
-        .view = glm::translate(mat4(1.0f), vec3(0.0f, 0.0f, std::sqrt(kNumObjects / 16) * 14.0f * t)),
+        .view = glm::translate(mat4(1.0f), vec3(0.0f, 0.0f, sqrtf(kNumObjects / 16) * 14.0f * t)),
         .texture0 = texture0_.index(),
         .texture1 = texture1_.index(),
         .sampler = sampler_.index(),
@@ -419,12 +417,11 @@ VULKAN_APP_MAIN {
 
     // rotate objects around random axes
     for (uint32_t i = 0; i != kNumObjects; i++) {
-      const float direction = std::pow(-1.0f, static_cast<float>(i + 1));
-      const uint32_t cubesInLine = static_cast<uint32_t>(std::sqrt(static_cast<float>(kNumObjects)));
-      const vec3 offset = vec3(-1.5f * std::sqrt(static_cast<float>(kNumObjects)) + 4.0f * (i % cubesInLine),
-                               -1.5f * std::sqrt(static_cast<float>(kNumObjects)) + 4.0f * (i / cubesInLine),
-                               0);
-      modelMatrices[i] = glm::rotate(glm::translate(mat4(1.0f), offset), static_cast<float>(direction * app.getSimulatedTime()), axis_[i]);
+      const float direction = powf(-1, (float)(i + 1));
+      const uint32_t cubesInLine = (uint32_t)sqrtf((float)kNumObjects);
+      const vec3 offset = vec3(
+          -1.5f * sqrtf((float)kNumObjects) + 4.0f * (i % cubesInLine), -1.5f * sqrtf((float)kNumObjects) + 4.0f * (i / cubesInLine), 0);
+      modelMatrices[i] = glm::rotate(glm::translate(mat4(1.0f), offset), float(direction * app.getSimulatedTime()), axis_[i]);
     }
 
     lvk::ICommandBuffer& buffer = ctx->acquireCommandBuffer();
@@ -471,7 +468,7 @@ VULKAN_APP_MAIN {
     ImGui::SetNextWindowPos({0, 30}, ImGuiCond_Once);
     ImGui::Begin("Present Mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNavInputs);
     if (availableModes.size() > 1) {
-      for (int i = 0; i != static_cast<int>(availableModes.size()); i++) {
+      for (int i = 0; i != (int)availableModes.size(); i++) {
         if (ImGui::RadioButton(presentModeToString(availableModes[i]), &currentPresentModeIdx, i)) {
           (void)ctx->setCurrentPresentMode(availableModes[i]);
         }

@@ -9,7 +9,6 @@
 
 #include "VulkanApp.h"
 
-#include <cmath>
 #include <filesystem>
 
 #include <ldrutils/lutils/ScopeExit.h>
@@ -297,7 +296,7 @@ void createBottomLevelAccelerationStructure() {
   struct Vertex {
     float pos[3];
   };
-  const float t = (1.0f + std::sqrt(5.0f)) / 2.0f;
+  const float t = (1.0f + sqrtf(5.0f)) / 2.0f;
   const Vertex vertices[] = {
       {-1, t, 0},
       {1, t, 0},
@@ -344,11 +343,11 @@ void createBottomLevelAccelerationStructure() {
       .geometryType = lvk::AccelStructGeomType_Triangles,
       .vertexFormat = lvk::VertexFormat_Float3,
       .vertexBuffer = res.vertexBuffer,
-      .numVertices = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(vertices)),
+      .numVertices = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(vertices),
       .indexFormat = lvk::IndexFormat_UI32,
       .indexBuffer = res.indexBuffer,
       .transformBuffer = transformBuffer,
-      .buildRange = {.primitiveCount = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(indices)) / 3},
+      .buildRange = {.primitiveCount = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(indices) / 3},
       // gl_HitTriangleVertexPositionsEXT (VUID-HitTriangleVertexPositionsKHR-None-08751)
       .buildFlags = lvk::AccelStructBuildFlagBits_PreferFastTrace | lvk::AccelStructBuildFlagBits_AllowDataAccess,
       .debugName = "BLAS",
@@ -412,7 +411,7 @@ lvk::Holder<lvk::TextureHandle> createTextureFromFile(VulkanApp& app, const char
   int32_t texWidth = 0;
   int32_t texHeight = 0;
   int32_t channels = 0;
-  uint8_t* pixels = stbi_load_from_memory(fileData.data(), static_cast<int>(fileData.size()), &texWidth, &texHeight, &channels, 4);
+  uint8_t* pixels = stbi_load_from_memory(fileData.data(), (int)fileData.size(), &texWidth, &texHeight, &channels, 4);
   SCOPE_EXIT {
     stbi_image_free(pixels);
   };
@@ -422,7 +421,7 @@ lvk::Holder<lvk::TextureHandle> createTextureFromFile(VulkanApp& app, const char
   return ctx_->createTexture({
       .type = lvk::TextureType_2D,
       .format = lvk::Format_RGBA_UN8,
-      .dimensions = {static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight)},
+      .dimensions = {(uint32_t)texWidth, (uint32_t)texHeight},
       .usage = lvk::TextureUsageBits_Sampled,
       .data = pixels,
       .debugName = fileName,
@@ -456,8 +455,7 @@ VULKAN_APP_MAIN {
     glm::mat4 projInverse;
   } uniformData = {
       .viewInverse = glm::inverse(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -8.0f))),
-      .projInverse = glm::inverse(
-          glm::perspective(glm::radians(40.0f), static_cast<float>(app.width_) / static_cast<float>(app.height_), 0.1f, 1000.0f)),
+      .projInverse = glm::inverse(glm::perspective(glm::radians(40.0f), (float)app.width_ / (float)app.height_, 0.1f, 1000.0f)),
   };
 
   res.ubo = ctx_->createBuffer(lvk::BufferDesc{
@@ -472,7 +470,7 @@ VULKAN_APP_MAIN {
       lvk::TextureDesc{
           .type = lvk::TextureType_2D,
           .format = lvk::Format_BGRA_UN8,
-          .dimensions = {static_cast<uint32_t>(app.width_), static_cast<uint32_t>(app.height_), 1u},
+          .dimensions = {(uint32_t)app.width_, (uint32_t)app.height_, 1u},
           .numLayers = 1,
           .numSamples = 1,
           .usage = lvk::TextureUsageBits_Storage,
@@ -504,16 +502,16 @@ VULKAN_APP_MAIN {
           },
   });
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     const uint32_t width = views[0].scissorRect.width;
     const uint32_t height = views[0].scissorRect.height;
     lvk::ICommandBuffer& buffer = ctx_->acquireCommandBuffer();
 
-    const glm::mat3x4 transformMatrix = glm::rotate(glm::mat4(1.0f), static_cast<float>(app.getSimulatedTime()), glm::vec3(1, 1, 1));
+    const glm::mat3x4 transformMatrix = glm::rotate(glm::mat4(1.0f), (float)app.getSimulatedTime(), glm::vec3(1, 1, 1));
 
     glm::mat3x4 transforms[2] = {
-        glm::rotate(glm::mat4(1.0f), +static_cast<float>(app.getSimulatedTime()), glm::vec3(1, 1, 1)),
-        glm::rotate(glm::mat4(1.0f), -static_cast<float>(app.getSimulatedTime()), glm::vec3(1, 1, 1)),
+        glm::rotate(glm::mat4(1.0f), +(float)app.getSimulatedTime(), glm::vec3(1, 1, 1)),
+        glm::rotate(glm::mat4(1.0f), -(float)app.getSimulatedTime(), glm::vec3(1, 1, 1)),
     };
     // set translation directly in the 3x4 matrices
     transforms[0][0][3] = -2.0f;
@@ -540,7 +538,7 @@ VULKAN_APP_MAIN {
         .texBackground = res.texBackground.index(),
         .texObject = res.texObject.index(),
         .tlas = res.TLAS.index(),
-        .time = static_cast<float>(app.getSimulatedTime()),
+        .time = (float)app.getSimulatedTime(),
     };
 
     buffer.cmdUpdateTLAS(res.TLAS, res.instancesBuffer);

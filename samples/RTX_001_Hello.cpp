@@ -9,8 +9,6 @@
 
 #include "VulkanApp.h"
 
-#include <cmath>
-
 const char* codeSlang = R"(
 [[vk::binding(2, 0)]] RWTexture2D<float4> kTextures2DInOut[];
 
@@ -200,7 +198,7 @@ void createBottomLevelAccelerationStructure() {
   struct Vertex {
     float pos[3];
   };
-  const float t = (1.0f + std::sqrt(5.0f)) / 2.0f;
+  const float t = (1.0f + sqrtf(5.0f)) / 2.0f;
   const Vertex vertices[] = {
       {-1, t, 0},
       {1, t, 0},
@@ -247,11 +245,11 @@ void createBottomLevelAccelerationStructure() {
       .geometryType = lvk::AccelStructGeomType_Triangles,
       .vertexFormat = lvk::VertexFormat_Float3,
       .vertexBuffer = res.vertexBuffer,
-      .numVertices = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(vertices)),
+      .numVertices = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(vertices),
       .indexFormat = lvk::IndexFormat_UI32,
       .indexBuffer = res.indexBuffer,
       .transformBuffer = transformBuffer,
-      .buildRange = {.primitiveCount = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(indices)) / 3},
+      .buildRange = {.primitiveCount = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(indices) / 3},
       .debugName = "BLAS",
   });
 }
@@ -306,8 +304,7 @@ VULKAN_APP_MAIN {
     glm::mat4 projInverse;
   } uniformData = {
       .viewInverse = glm::inverse(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, -5.0f))),
-      .projInverse = glm::inverse(
-          glm::perspective(glm::radians(60.0f), static_cast<float>(app.width_) / static_cast<float>(app.height_), 0.1f, 1000.0f)),
+      .projInverse = glm::inverse(glm::perspective(glm::radians(60.0f), (float)app.width_ / (float)app.height_, 0.1f, 1000.0f)),
   };
 
   res.ubo = ctx_->createBuffer(lvk::BufferDesc{
@@ -322,7 +319,7 @@ VULKAN_APP_MAIN {
       lvk::TextureDesc{
           .type = lvk::TextureType_2D,
           .format = lvk::Format_BGRA_UN8,
-          .dimensions = {static_cast<uint32_t>(app.width_), static_cast<uint32_t>(app.height_), 1u},
+          .dimensions = {(uint32_t)app.width_, (uint32_t)app.height_, 1u},
           .numLayers = 1,
           .numSamples = 1,
           .usage = lvk::TextureUsageBits_Storage,
@@ -345,12 +342,12 @@ VULKAN_APP_MAIN {
       .hitGroups = {{.smClosestHit = res.hit_}},
   });
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     const uint32_t width = views[0].scissorRect.width;
     const uint32_t height = views[0].scissorRect.height;
     lvk::ICommandBuffer& buffer = ctx_->acquireCommandBuffer();
 
-    const glm::mat3x4 transformMatrix = glm::rotate(glm::mat4(1.0f), static_cast<float>(app.getSimulatedTime()), glm::vec3(1, 1, 1));
+    const glm::mat3x4 transformMatrix = glm::rotate(glm::mat4(1.0f), (float)app.getSimulatedTime(), glm::vec3(1, 1, 1));
     ctx_->upload(res.instancesBuffer, &transformMatrix, sizeof(transformMatrix), offsetof(lvk::AccelStructInstance, transform));
 
     struct {
@@ -362,7 +359,7 @@ VULKAN_APP_MAIN {
         .camBuffer = ctx_->gpuAddress(res.ubo),
         .outTexture = res.storageImage.index(),
         .tlas = res.TLAS.index(),
-        .time = static_cast<float>(app.getSimulatedTime()),
+        .time = (float)app.getSimulatedTime(),
     };
 
     buffer.cmdUpdateTLAS(res.TLAS, res.instancesBuffer);

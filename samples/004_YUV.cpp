@@ -10,7 +10,6 @@
 #include "VulkanApp.h"
 #include <ldrutils/lutils/ScopeExit.h>
 
-#include <cstdio>
 #include <filesystem>
 
 const char* codeSlang = R"(
@@ -97,18 +96,18 @@ void createDemo(VulkanApp& app, const char* name, lvk::Format format, const char
 
   LVK_ASSERT_MSG(!pixels.empty(), "Cannot load textures. Run `deploy_content.py`/`deploy_content_android.py` before running this app.");
   if (pixels.empty()) {
-    std::printf("Cannot load textures. Run `deploy_content.py`/`deploy_content_android.py` before running this app.");
+    printf("Cannot load textures. Run `deploy_content.py`/`deploy_content_android.py` before running this app.");
     std::terminate();
   }
 
-  LVK_ASSERT(pixels.size() == static_cast<size_t>(texWidth) * texHeight * 3 / 2);
+  LVK_ASSERT(pixels.size() == (size_t)texWidth * texHeight * 3 / 2);
 
   lvk::IContext* ctx = app.ctx_.get();
 
   lvk::Holder<lvk::TextureHandle> texture = ctx->createTexture({
       .type = lvk::TextureType_2D,
       .format = format,
-      .dimensions = {.width = static_cast<uint32_t>(texWidth), .height = static_cast<uint32_t>(texHeight)},
+      .dimensions = {(uint32_t)texWidth, (uint32_t)texHeight},
       .usage = lvk::TextureUsageBits_Sampled,
       .data = pixels.data(),
       .debugName = name,
@@ -153,7 +152,7 @@ VULKAN_APP_MAIN {
 
 #if !defined(ANDROID)
 #if LVK_WITH_GLFW
-  app.addMouseButtonCallback([](auto* /*window*/, int /*button*/, int action, int /*mods*/) {
+  app.addMouseButtonCallback([](auto* window, int button, int action, int mods) {
     if (action == GLFW_PRESS && !res_.demos.empty()) {
       currentDemo_ = (currentDemo_ + 1) % res_.demos.size();
     }
@@ -191,7 +190,7 @@ VULKAN_APP_MAIN {
 #endif
 #endif // !ANDROID
 
-  app.run([&](ldr::Span<const RenderView> /*views*/, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
 #if defined(ANDROID)
     // cycle through demos on touch release
     if (app.imguiClearMouseNextFrame_ && !res_.demos.empty()) {

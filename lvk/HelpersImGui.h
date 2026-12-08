@@ -18,7 +18,6 @@
 
 namespace lvk {
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class ImGuiRenderer {
  public:
   explicit ImGuiRenderer(lvk::IContext& device, lvk::LVKwindow* window, const char* defaultFontTTF = nullptr, float fontSizePixels = 24.0f);
@@ -43,6 +42,7 @@ class ImGuiRenderer {
   lvk::Holder<lvk::ShaderModuleHandle> frag_;
   lvk::Holder<lvk::RenderPipelineHandle> pipeline_;
   lvk::Format pipelineColorFormat_ = lvk::Format_Invalid;
+  lvk::Format pipelineDepthFormat_ = lvk::Format_Invalid;
   lvk::Holder<lvk::SamplerHandle> samplerClamp_;
   struct ImGuiRendererImpl* pimpl_ = nullptr;
   lvk::LVKwindow* window_ = nullptr;

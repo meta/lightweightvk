@@ -110,7 +110,7 @@ struct VulkanImage final {
   VkDeviceMemory vkMemory_[3] = {VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE};
   VmaAllocation vmaAllocation_ = VK_NULL_HANDLE;
   VkFormatProperties vkFormatProperties_ = {};
-  VkExtent3D vkExtent_ = {.width = 0, .height = 0, .depth = 0};
+  VkExtent3D vkExtent_ = {0, 0, 0};
   VkImageType vkType_ = VK_IMAGE_TYPE_MAX_ENUM;
   VkFormat vkImageFormat_ = VK_FORMAT_UNDEFINED;
   VkSampleCountFlagBits vkSamples_ = VK_SAMPLE_COUNT_1_BIT;
@@ -136,7 +136,6 @@ struct VulkanImage final {
   VkImageView imageViewForFramebufferMultiview_[LVK_MAX_MIP_LEVELS] = {};
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class VulkanSwapchain final {
   enum { LVK_MAX_SWAPCHAIN_IMAGES = 16 };
 
@@ -187,7 +186,6 @@ class VulkanSwapchain final {
   uint64_t timelineWaitValues_[LVK_MAX_SWAPCHAIN_IMAGES] = {};
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class VulkanImmediateCommands final {
  public:
   // the maximum number of command buffers which can similtaneously exist in the system; when we run out of buffers, we stall and wait until
@@ -234,10 +232,8 @@ class VulkanImmediateCommands final {
   VkDevice device_ = VK_NULL_HANDLE;
   VkQueue queue_ = VK_NULL_HANDLE;
   VkCommandPool commandPool_ = VK_NULL_HANDLE;
-  // NOLINTNEXTLINE(clang-diagnostic-unused-private-field)
   uint32_t queueFamilyIndex_ = 0;
   bool has_EXT_device_fault_ = false;
-  // NOLINTNEXTLINE(clang-diagnostic-unused-private-field)
   const char* debugName_ = "";
   CommandBufferWrapper buffers_[kMaxCommandBuffers];
   SubmitHandle lastSubmitHandle_ = SubmitHandle();
@@ -466,7 +462,6 @@ struct DataGraphPipelineState final {
   const char* debugName_ = "";
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class CommandBuffer final : public ICommandBuffer {
  public:
   CommandBuffer() = default;
@@ -623,7 +618,6 @@ class CommandBuffer final : public ICommandBuffer {
   lvk::RayTracingPipelineHandle currentPipelineRayTracing_ = {};
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class VulkanStagingDevice final {
  public:
   explicit VulkanStagingDevice(VulkanContext& ctx);
@@ -675,7 +669,6 @@ class VulkanStagingDevice final {
   std::vector<MemoryRegionDesc> regions_;
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class VulkanContext final : public IContext {
  public:
   VulkanContext(const lvk::ContextConfig& config, void* window, void* display = nullptr, VkSurfaceKHR surface = VK_NULL_HANDLE);
@@ -778,6 +771,9 @@ class VulkanContext final : public IContext {
   bool supportsShaderInterlock() const override {
     return has_EXT_fragment_shader_interlock_;
   }
+  bool supportsCooperativeMatrix() const override {
+    return has_KHR_cooperative_matrix_;
+  }
   bool supportsRayQuery() const override {
     return has_KHR_acceleration_structure_ && has_KHR_ray_query_;
   }
@@ -804,6 +800,7 @@ class VulkanContext final : public IContext {
   [[nodiscard]] size_t getPipelineCacheData(void* outData, size_t dataSize) const override;
   [[nodiscard]] TensorProperties getTensorProperties() const override;
   [[nodiscard]] TensorUsageFlags getTensorFormatSupport(Format format, TensorTiling tiling) const override;
+  [[nodiscard]] uint64_t getTensorBufferSize(const TensorDesc& desc) const override;
 
   double getTimestampPeriodToMs() const override;
   bool getQueryPoolResults(QueryPoolHandle pool, uint32_t firstQuery, uint32_t queryCount, size_t dataSize, void* outData, size_t stride)
@@ -971,7 +968,7 @@ class VulkanContext final : public IContext {
 
  public:
   VkPhysicalDeviceRayTracingPipelinePropertiesKHR rayTracingPipelineProperties_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR};
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR};
   VkPhysicalDeviceAccelerationStructurePropertiesKHR accelerationStructureProperties_ = {
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR};
   VkPhysicalDeviceDriverProperties vkPhysicalDeviceDriverProperties_ = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
@@ -989,33 +986,36 @@ class VulkanContext final : public IContext {
   VkPhysicalDeviceDataGraphFeaturesARM vkDataGraphFeatures_ = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DATA_GRAPH_FEATURES_ARM};
   VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR vkComputeShaderDerivativesFeatures_ = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
+  // only queried when VK_KHR_cooperative_matrix is supported
+  VkPhysicalDeviceCooperativeMatrixFeaturesKHR vkCooperativeMatrixFeatures_ = {
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
   // only queried when VK_KHR_opacity_micromap is supported
   VkPhysicalDeviceOpacityMicromapPropertiesKHR opacityMicromapProperties_ = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_PROPERTIES_KHR};
   // provided by Vulkan 1.4
   VkPhysicalDeviceVulkan14Properties vkPhysicalDeviceVulkan14Properties_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_PROPERTIES,
-      .pNext = &vkPhysicalDeviceDriverProperties_,
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_PROPERTIES,
+      &vkPhysicalDeviceDriverProperties_,
   };
   // provided by Vulkan 1.3
   VkPhysicalDeviceVulkan13Properties vkPhysicalDeviceVulkan13Properties_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES,
-      .pNext = &vkPhysicalDeviceDriverProperties_,
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES,
+      &vkPhysicalDeviceDriverProperties_,
   };
   // provided by Vulkan 1.2
   VkPhysicalDeviceVulkan12Properties vkPhysicalDeviceVulkan12Properties_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES,
-      .pNext = &vkPhysicalDeviceVulkan13Properties_,
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES,
+      &vkPhysicalDeviceVulkan13Properties_,
   };
   // provided by Vulkan 1.1
   VkPhysicalDeviceVulkan11Properties vkPhysicalDeviceVulkan11Properties_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES,
-      .pNext = &vkPhysicalDeviceVulkan12Properties_,
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES,
+      &vkPhysicalDeviceVulkan12Properties_,
   };
   VkPhysicalDeviceProperties2 vkPhysicalDeviceProperties2_ = {
-      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
-      .pNext = &vkPhysicalDeviceVulkan11Properties_,
-      .properties = VkPhysicalDeviceProperties{},
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+      &vkPhysicalDeviceVulkan11Properties_,
+      VkPhysicalDeviceProperties{},
   };
   VkPhysicalDeviceFragmentShadingRatePropertiesKHR vkFragmentShadingRateProperties_ = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR};
@@ -1077,6 +1077,7 @@ class VulkanContext final : public IContext {
   bool has_EXT_fragment_shader_interlock_ = false;
   bool has_MVK_macos_surface_ = false;
   bool has_KHR_compute_shader_derivatives_ = false;
+  bool has_KHR_cooperative_matrix_ = false;
   bool has_KHR_shared_presentable_image_ = false;
   bool has_KHR_present_mode_fifo_latest_ready_ = false;
   bool has_KHR_maintenance6_ = false; // promoted to Vulkan 1.4

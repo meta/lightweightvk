@@ -102,11 +102,10 @@ VULKAN_APP_MAIN {
 
     LVK_ASSERT(renderPipelineState_Triangle_.valid());
 
-    app.run([&](ldr::Span<const RenderView> /*views*/, float /*deltaSeconds*/) {
+    app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
       lvk::ICommandBuffer& buffer = ctx->acquireCommandBuffer();
 
       // this will clear the framebuffer
-      // NOLINTNEXTLINE(clang-diagnostic-missing-braces)
       buffer.cmdBeginRendering({.color = {{.loadOp = lvk::LoadOp_Clear, .clearColor = {1.0f, 1.0f, 1.0f, 1.0f}}}},
                                {.color = {{.texture = ctx->getCurrentSwapchainTexture()}}});
       buffer.cmdBindRenderPipeline(renderPipelineState_Triangle_);

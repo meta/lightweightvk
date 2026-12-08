@@ -11,7 +11,6 @@
 
 #include "VulkanApp.h"
 
-#include <cmath>
 #include <filesystem>
 #include <vector>
 
@@ -22,10 +21,11 @@
 #include <algorithm>
 #include <android/asset_manager_jni.h>
 #include <android/native_window_jni.h>
-#include <ctime>
 #include <fcntl.h>
+#include <lvk/vulkan/VulkanClasses.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 // uncompressed TAR: files are stored as-is, so mmap() gives direct zero-copy access to file contents
@@ -146,7 +146,7 @@ class TarFileReader final {
 double glfwGetTime() {
   timespec t = {0, 0};
   clock_gettime(CLOCK_MONOTONIC, &t);
-  return static_cast<double>(t.tv_sec) + 1.0e-9 * t.tv_nsec;
+  return (double)t.tv_sec + 1.0e-9 * t.tv_nsec;
 }
 
 static const char* cmdToString(int32_t cmd) {
@@ -178,27 +178,52 @@ static const char* cmdToString(int32_t cmd) {
 extern "C" {
 
 static void handle_cmd(android_app* androidApp, int32_t cmd) {
-  VulkanApp* app = static_cast<VulkanApp*>(androidApp->userData);
+  VulkanApp* app = (VulkanApp*)androidApp->userData;
 
   LLOGD("handle_cmd(%s)", cmdToString(cmd));
+
+  app->savePipelineCache();
 
   switch (cmd) {
   case APP_CMD_INIT_WINDOW:
     if (androidApp->window) {
       app->width_ = ANativeWindow_getWidth(androidApp->window) / app->cfg_.framebufferScalar;
       app->height_ = ANativeWindow_getHeight(androidApp->window) / app->cfg_.framebufferScalar;
-      if (!app->ctx_)
+      if (!app->ctx_) {
         app->ctx_ = lvk::createVulkanContextWithSwapchain(androidApp->window, app->width_, app->height_, app->cfg_.contextConfig);
+      } else {
+        // back from the background: the app keeps its resources, only the window is new
+        static_cast<lvk::VulkanContext*>(app->ctx_.get())->recreateSurface(androidApp->window, nullptr, app->width_, app->height_);
+        app->depthTexture_.reset();
+      }
     }
     return;
   case APP_CMD_TERM_WINDOW:
-    app->ctx_ = nullptr;
+    // the context outlives the window (the app holds its resources): nothing is rendered until the next APP_CMD_INIT_WINDOW
+    if (app->ctx_) {
+      app->ctx_->wait({});
+    }
     return;
+  case APP_CMD_WINDOW_RESIZED: {
+    // here, on the render thread: the swapchain is never recreated while a frame is acquiring its image
+    if (!app->ctx_ || !androidApp->window) {
+      return;
+    }
+    const int w = ANativeWindow_getWidth(androidApp->window) / app->cfg_.framebufferScalar;
+    const int h = ANativeWindow_getHeight(androidApp->window) / app->cfg_.framebufferScalar;
+    if (app->width_ != w || app->height_ != h) {
+      app->width_ = w;
+      app->height_ = h;
+      app->ctx_->initSwapchain(w, h);
+      app->depthTexture_.reset();
+    }
+    return;
+  }
   }
 }
 
 static int32_t handle_input(android_app* androidApp, AInputEvent* event) {
-  VulkanApp* app = static_cast<VulkanApp*>(androidApp->userData);
+  VulkanApp* app = (VulkanApp*)androidApp->userData;
 
   if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
     int32_t action = AMotionEvent_getAction(event);
@@ -257,25 +282,6 @@ static int32_t handle_input(android_app* androidApp, AInputEvent* event) {
   return 0;
 }
 
-static void resize_callback(ANativeActivity* activity, ANativeWindow* window) {
-  LLOGD("resize_callback()");
-
-  VulkanApp* app = static_cast<VulkanApp*>(activity->instance);
-  const int w = ANativeWindow_getWidth(window) / app->cfg_.framebufferScalar;
-  const int h = ANativeWindow_getHeight(window) / app->cfg_.framebufferScalar;
-  if (app->width_ != w || app->height_ != h) {
-    app->width_ = w;
-    app->height_ = h;
-    if (app->ctx_) {
-      app->ctx_->initSwapchain(w, h);
-      app->depthTexture_.reset();
-      LLOGD("Swapchain recreated");
-    }
-  }
-
-  LLOGD("resize_callback()<-");
-}
-
 } // extern "C"
 
 void runAndroidMain(android_app* androidApp, void (*vulkanAppMain)(android_app* androidApp, int argc, char* argv[])) {
@@ -295,11 +301,11 @@ void runAndroidMain(android_app* androidApp, void (*vulkanAppMain)(android_app* 
     argv.push_back(arg.data());
   }
   argv.push_back(nullptr);
-  vulkanAppMain(androidApp, static_cast<int>(args.size()), argv.data());
+  vulkanAppMain(androidApp, (int)args.size(), argv.data());
 }
 #elif LVK_WITH_SDL3
 double glfwGetTime() {
-  return static_cast<double>(SDL_GetTicks()) * 0.001;
+  return (double)SDL_GetTicks() * 0.001;
 }
 #endif // ANDROID
 
@@ -332,13 +338,13 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
       }
     } else if (!strcmp(argv[i], "--width")) {
       if (i + 1 < argc) {
-        cfg_.width = static_cast<int>(strtol(argv[++i], nullptr, 10));
+        cfg_.width = (int)strtol(argv[++i], nullptr, 10);
       } else {
         LLOGW("Specify a value for `--width <pixels>`");
       }
     } else if (!strcmp(argv[i], "--height")) {
       if (i + 1 < argc) {
-        cfg_.height = static_cast<int>(strtol(argv[++i], nullptr, 10));
+        cfg_.height = (int)strtol(argv[++i], nullptr, 10);
       } else {
         LLOGW("Specify a value for `--height <pixels>`");
       }
@@ -425,6 +431,13 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
   }
 
 #if defined(ANDROID)
+  if (const char* dataPath = androidApp_->activity->internalDataPath; dataPath && !cfg_.contextConfig.pipelineCacheData) {
+    pipelineCacheFile_ = std::string(dataPath) + "/pipeline_cache.bin";
+    pipelineCacheData_ = loadFile(pipelineCacheFile_.c_str());
+    cfg_.contextConfig.pipelineCacheData = pipelineCacheData_.data();
+    cfg_.contextConfig.pipelineCacheDataSize = pipelineCacheData_.size();
+    LLOGL("Pipeline cache: %zu bytes\n", pipelineCacheData_.size());
+  }
   androidApp_->userData = this;
   androidApp_->onAppCmd = handle_cmd;
   androidApp_->onInputEvent = handle_input;
@@ -436,7 +449,7 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
 
   while (!androidApp_->destroyRequested && !ctx_) {
     // poll until a Window is created
-    if (ALooper_pollOnce(1, nullptr, &events, reinterpret_cast<void**>(&source)) >= 0) {
+    if (ALooper_pollOnce(1, nullptr, &events, (void**)&source) >= 0) {
       if (source)
         source->process(androidApp_, source);
     }
@@ -446,9 +459,6 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
 
   if (!ctx_)
     return;
-
-  androidApp_->activity->instance = this;
-  androidApp_->activity->callbacks->onNativeWindowResized = resize_callback;
 #else
 #if LVK_WITH_OPENXR
   if (cfg_.enableOpenXR) {
@@ -480,7 +490,7 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
     glfwSetWindowUserPointer(window_, this);
 
     glfwSetFramebufferSizeCallback(window_, [](GLFWwindow* window, int width, int height) {
-      VulkanApp* app = static_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
+      VulkanApp* app = (VulkanApp*)glfwGetWindowUserPointer(window);
       if (app->width_ == width && app->height_ == height)
         return;
       app->width_ = width;
@@ -489,7 +499,7 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
       app->depthTexture_.reset();
     });
     glfwSetMouseButtonCallback(window_, [](GLFWwindow* window, int button, int action, int mods) {
-      VulkanApp* app = static_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
+      VulkanApp* app = (VulkanApp*)glfwGetWindowUserPointer(window);
       if (button == GLFW_MOUSE_BUTTON_LEFT) {
         app->mouseState_.pressedLeft = action == GLFW_PRESS;
       }
@@ -498,13 +508,13 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
       }
     });
     glfwSetCursorPosCallback(window_, [](GLFWwindow* window, double x, double y) {
-      VulkanApp* app = static_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
+      VulkanApp* app = (VulkanApp*)glfwGetWindowUserPointer(window);
       const ImVec2 size = ImGui::GetIO().DisplaySize;
       app->mouseState_.pos.x = static_cast<float>(x / size.x);
       app->mouseState_.pos.y = 1.0f - static_cast<float>(y / size.y);
     });
     glfwSetKeyCallback(window_, [](GLFWwindow* window, int key, int scancode, int action, int mods) {
-      VulkanApp* app = static_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
+      VulkanApp* app = (VulkanApp*)glfwGetWindowUserPointer(window);
       const bool pressed = action != GLFW_RELEASE && !ImGui::GetIO().WantCaptureKeyboard;
       if (key == GLFW_KEY_ESCAPE && pressed)
         glfwSetWindowShouldClose(window, GLFW_TRUE);
@@ -531,7 +541,7 @@ VulkanApp::VulkanApp(int argc, char* argv[], const VulkanAppConfig& cfg) : cfg_(
       }
     });
     glfwSetScrollCallback(window_, [](GLFWwindow* window, double dx, double dy) {
-      VulkanApp* app = static_cast<VulkanApp*>(glfwGetWindowUserPointer(window));
+      VulkanApp* app = (VulkanApp*)glfwGetWindowUserPointer(window);
       if (ImGui::GetIO().WantCaptureMouse) {
         return;
       }
@@ -558,6 +568,22 @@ imgui_ = std::make_unique<lvk::ImGuiRenderer>(*ctx_,
                                               (folderThirdParty_ + "3D-Graphics-Rendering-Cookbook/data/OpenSans-Light.ttf").c_str(),
                                               30.0f);
 #endif // ANDROID
+  // splash screen: the samples load their content before the first frame, the swapchain shows this one until then
+  {
+    const lvk::Framebuffer framebuffer = {.color = {{.texture = ctx_->getCurrentSwapchainTexture()}}};
+    lvk::ICommandBuffer& buffer = ctx_->acquireCommandBuffer();
+    imgui_->beginFrame(framebuffer);
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    ImGui::PushFont(nullptr, std::min(size.x, size.y) / 16.0f);
+    const ImVec2 textSize = ImGui::CalcTextSize("Loading...");
+    ImGui::GetForegroundDrawList()->AddText(
+        ImVec2((size.x - textSize.x) * 0.5f, (size.y - textSize.y) * 0.5f), IM_COL32_WHITE, "Loading...");
+    ImGui::PopFont();
+    buffer.cmdBeginRendering({.color = {{.loadOp = lvk::LoadOp_Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}}}}, framebuffer);
+    imgui_->endFrame(buffer);
+    buffer.cmdEndRendering();
+    ctx_->submit(buffer, framebuffer.color[0].texture);
+  }
 }
 
 VulkanApp::~VulkanApp() {
@@ -585,6 +611,9 @@ VulkanApp::~VulkanApp() {
     return;
   }
 #endif // LVK_WITH_OPENXR
+#if defined(ANDROID)
+  savePipelineCache();
+#endif // ANDROID
   ctx_ = nullptr;
 #if LVK_WITH_GLFW
   glfwDestroyWindow(window_);
@@ -606,7 +635,7 @@ lvk::TextureHandle VulkanApp::getDepthTexture() const {
     depthTexture_ = ctx_->createTexture({
         .type = lvk::TextureType_2D,
         .format = lvk::Format_Z_F32,
-        .dimensions = {static_cast<uint32_t>(width_), static_cast<uint32_t>(height_)},
+        .dimensions = {(uint32_t)width_, (uint32_t)height_},
         .usage = lvk::TextureUsageBits_Attachment,
         .debugName = "Depth buffer",
     });
@@ -649,12 +678,15 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
       accTime -= kTimeQuantum;
       simulatedTime_ += kTimeQuantum;
     }
-    if (ctx_) {
-      const float ratio = width_ / static_cast<float>(height_);
+    // without a window (in the background) the app sleeps in ALooper_pollOnce() until the next command
+    const bool hasWindow = ctx_ && androidApp_->window;
+    if (hasWindow) {
+      const float ratio = width_ / (float)height_;
 
       const bool justPressed = mouseState_.pressedLeft && !imguiLastPressedLeft_;
 
-      positioner_.update(deltaSeconds, mouseState_.pos, !ImGui::GetIO().WantCaptureMouse && (mouseState_.pressedLeft && !justPressed));
+      positioner_.update(
+          deltaSeconds, mouseState_.pos, ImGui::GetIO().WantCaptureMouse ? false : (mouseState_.pressedLeft && !justPressed));
 
       // clear ImGui hover state one frame after touch ends
       if (imguiClearMouseNextFrame_) {
@@ -666,14 +698,14 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
       imguiLastPressedLeft_ = mouseState_.pressedLeft;
 
       const RenderView view = {
-          .viewport = {0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f},
-          .scissorRect = {0, 0, static_cast<uint32_t>(width_), static_cast<uint32_t>(height_)},
+          .viewport = {0.0f, 0.0f, (float)width_, (float)height_, 0.0f, 1.0f},
+          .scissorRect = {0, 0, (uint32_t)width_, (uint32_t)height_},
           .colorTexture = ctx_->getCurrentSwapchainTexture(),
           .aspectRatio = ratio,
       };
       drawFrame({&view, 1}, deltaSeconds);
     }
-    if (ALooper_pollOnce(0, nullptr, &events, reinterpret_cast<void**>(&source)) >= 0) {
+    if (ALooper_pollOnce(hasWindow ? 0 : -1, nullptr, &events, (void**)&source) >= 0) {
       if (source) {
         source->process(androidApp_, source);
       }
@@ -701,18 +733,18 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
     while (accTime >= kTimeQuantum) {
       accTime -= kTimeQuantum;
       simulatedTime_ += kTimeQuantum;
-      positioner_.update(kTimeQuantum, mouseState_.pos, !ImGui::GetIO().WantCaptureMouse && mouseState_.pressedLeft);
+      positioner_.update(kTimeQuantum, mouseState_.pos, ImGui::GetIO().WantCaptureMouse ? false : mouseState_.pressedLeft);
     }
     // FPS measurement: real time
     if (fpsCounter_.tick(deltaSeconds)) {
       LLOGL("FPS: %.1f\n", fpsCounter_.getFPS());
     }
 
-    const float ratio = width_ / static_cast<float>(height_);
+    const float ratio = width_ / (float)height_;
 
     const RenderView view = {
-        .viewport = {0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f},
-        .scissorRect = {0, 0, static_cast<uint32_t>(width_), static_cast<uint32_t>(height_)},
+        .viewport = {0.0f, 0.0f, (float)width_, (float)height_, 0.0f, 1.0f},
+        .scissorRect = {0, 0, (uint32_t)width_, (uint32_t)height_},
         .colorTexture = ctx_->getCurrentSwapchainTexture(),
         .aspectRatio = ratio,
     };
@@ -726,7 +758,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
       LLOGL("Saving screenshot...%ux%u\n", dim.width, dim.height);
       if (format != lvk::Format_BGRA_UN8 && format != lvk::Format_BGRA_SRGB8 && format != lvk::Format_RGBA_UN8 &&
           format != lvk::Format_RGBA_SRGB8) {
-        LLOGW("Unsupported pixel format %u\n", static_cast<uint32_t>(format));
+        LLOGW("Unsupported pixel format %u\n", (uint32_t)format);
         break;
       }
       std::vector<uint8_t> pixelsRGBA(static_cast<size_t>(dim.width) * dim.height * 4);
@@ -744,7 +776,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
         pixelsRGB[3 * i + 1] = pixelsRGBA[4 * i + 1];
         pixelsRGB[3 * i + 2] = pixelsRGBA[4 * i + 2];
       }
-      stbi_write_png(cfg_.screenshotFileName, static_cast<int>(dim.width), static_cast<int>(dim.height), 3, pixelsRGB.data(), 0);
+      stbi_write_png(cfg_.screenshotFileName, (int)dim.width, (int)dim.height, 3, pixelsRGB.data(), 0);
       break;
     }
   }
@@ -767,7 +799,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
     while (accTime >= kTimeQuantum) {
       accTime -= kTimeQuantum;
       simulatedTime_ += kTimeQuantum;
-      positioner_.update(kTimeQuantum, mouseState_.pos, !ImGui::GetIO().WantCaptureMouse && mouseState_.pressedLeft);
+      positioner_.update(kTimeQuantum, mouseState_.pos, ImGui::GetIO().WantCaptureMouse ? false : mouseState_.pressedLeft);
     }
     // FPS measurement: real time
     if (fpsCounter_.tick(deltaSeconds)) {
@@ -807,7 +839,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
         else if (event.button.button == SDL_BUTTON_MIDDLE)
           imguiButton = ImGuiMouseButton_Middle;
 
-        io.MousePos = ImVec2(static_cast<float>(event.button.x), static_cast<float>(event.button.y));
+        io.MousePos = ImVec2((float)event.button.x, (float)event.button.y);
         io.MouseDown[imguiButton] = (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
 
         for (auto& cb : callbacksMouseButton) {
@@ -827,9 +859,9 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
         break;
 
       case SDL_EVENT_MOUSE_MOTION:
-        io.MousePos = ImVec2(static_cast<float>(event.motion.x), static_cast<float>(event.motion.y));
-        mouseState_.pos.x = static_cast<float>(event.motion.x / static_cast<float>(width_));
-        mouseState_.pos.y = 1.0f - static_cast<float>(event.motion.y / static_cast<float>(height_));
+        io.MousePos = ImVec2((float)event.motion.x, (float)event.motion.y);
+        mouseState_.pos.x = static_cast<float>(event.motion.x / (float)width_);
+        mouseState_.pos.y = 1.0f - static_cast<float>(event.motion.y / (float)height_);
         break;
 
       case SDL_EVENT_KEY_DOWN:
@@ -869,13 +901,13 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
     if (!ctx_ || !width_ || !height_)
       continue;
 
-    const float ratio = width_ / static_cast<float>(height_);
+    const float ratio = width_ / (float)height_;
 
-    positioner_.update(deltaSeconds, mouseState_.pos, !ImGui::GetIO().WantCaptureMouse && mouseState_.pressedLeft);
+    positioner_.update(deltaSeconds, mouseState_.pos, ImGui::GetIO().WantCaptureMouse ? false : mouseState_.pressedLeft);
 
     const RenderView view = {
-        .viewport = {0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f},
-        .scissorRect = {0, 0, static_cast<uint32_t>(width_), static_cast<uint32_t>(height_)},
+        .viewport = {0.0f, 0.0f, (float)width_, (float)height_, 0.0f, 1.0f},
+        .scissorRect = {0, 0, (uint32_t)width_, (uint32_t)height_},
         .colorTexture = ctx_->getCurrentSwapchainTexture(),
         .aspectRatio = ratio,
     };
@@ -889,7 +921,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
       LLOGL("Saving screenshot...%ux%u\n", dim.width, dim.height);
       if (format != lvk::Format_BGRA_UN8 && format != lvk::Format_BGRA_SRGB8 && format != lvk::Format_RGBA_UN8 &&
           format != lvk::Format_RGBA_SRGB8) {
-        LLOGW("Unsupported pixel format %u\n", static_cast<uint32_t>(format));
+        LLOGW("Unsupported pixel format %u\n", (uint32_t)format);
         break;
       }
       std::vector<uint8_t> pixelsRGBA(static_cast<size_t>(dim.width) * dim.height * 4);
@@ -907,7 +939,7 @@ void VulkanApp::run(DrawFrameFunc drawFrame) {
         pixelsRGB[3 * i + 1] = pixelsRGBA[4 * i + 1];
         pixelsRGB[3 * i + 2] = pixelsRGBA[4 * i + 2];
       }
-      stbi_write_png(cfg_.screenshotFileName, static_cast<int>(dim.width), static_cast<int>(dim.height), 3, pixelsRGB.data(), 0);
+      stbi_write_png(cfg_.screenshotFileName, (int)dim.width, (int)dim.height, 3, pixelsRGB.data(), 0);
       break;
     }
   }
@@ -930,7 +962,7 @@ void VulkanApp::drawFPS() {
                    nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove)) {
-    ImGui::Text("FPS : %i", static_cast<int>(fpsCounter_.getFPS()));
+    ImGui::Text("FPS : %i", (int)fpsCounter_.getFPS());
     ImGui::Text("Ms  : %.1f", fpsCounter_.getFPS() > 0 ? 1000.0 / fpsCounter_.getFPS() : 0);
   }
   ImGui::End();
@@ -938,7 +970,7 @@ void VulkanApp::drawFPS() {
 
 std::vector<uint8_t> VulkanApp::loadFile(const char* filePath) const {
 #if defined(ANDROID)
-  if (tarReader_ && std::strncmp(filePath, tarBasePath_.c_str(), tarBasePath_.size()) == 0) {
+  if (tarReader_ && strncmp(filePath, tarBasePath_.c_str(), tarBasePath_.size()) == 0) {
     // archive names are normalized, so `Exterior/../BuildingTextures/x.png` has to be collapsed first
     const std::string name = std::filesystem::path(filePath).lexically_normal().generic_string();
     const TarFileReader::FileData& fd = tarReader_->getFile(name.c_str() + tarBasePath_.size());
@@ -962,6 +994,35 @@ std::vector<uint8_t> VulkanApp::loadFile(const char* filePath) const {
   fclose(f);
   return data;
 }
+
+#if defined(ANDROID)
+// called on every lifecycle command and when the app is destroyed: a kill without notice loses only the pipelines since the last one
+void VulkanApp::savePipelineCache() {
+  if (!ctx_ || pipelineCacheFile_.empty()) {
+    return;
+  }
+  const size_t size = ctx_->getPipelineCacheData(nullptr, 0);
+  if (!size || size == pipelineCacheData_.size()) {
+    return;
+  }
+  std::vector<uint8_t> data(size);
+  data.resize(ctx_->getPipelineCacheData(data.data(), size));
+  // a file cut short by a kill would be worse than none: write it aside and rename it over the old one
+  const std::string tmpFile = pipelineCacheFile_ + ".tmp";
+  FILE* f = fopen(tmpFile.c_str(), "wb");
+  if (!f) {
+    return;
+  }
+  const bool isWritten = fwrite(data.data(), 1, data.size(), f) == data.size();
+  fclose(f);
+  if (!isWritten || rename(tmpFile.c_str(), pipelineCacheFile_.c_str())) {
+    return;
+  }
+  pipelineCacheData_ = std::move(data);
+  cfg_.contextConfig.pipelineCacheData = pipelineCacheData_.data();
+  cfg_.contextConfig.pipelineCacheDataSize = pipelineCacheData_.size();
+}
+#endif // ANDROID
 
 #if LVK_WITH_OPENXR
 
@@ -1011,7 +1072,7 @@ void VulkanApp::initOpenXR() {
       exit(1);
     }
     if (XR_FAILED(sysResult)) {
-      LLOGW("OpenXR error: xrGetSystem() returned %s (%d)\n", lvk::xrResultToString(sysResult), static_cast<int>(sysResult));
+      LLOGW("OpenXR error: xrGetSystem() returned %s (%d)\n", lvk::xrResultToString(sysResult), (int)sysResult);
       LVK_ASSERT_MSG(false, "xrGetSystem() failed");
     }
   }
@@ -1025,10 +1086,8 @@ void VulkanApp::initOpenXR() {
   PFN_xrGetVulkanDeviceExtensionsKHR xrGetVulkanDeviceExtensions = nullptr;
 
   // load extension functions
-  XR_ASSERT(xrGetInstanceProcAddr(
-      xrInstance_, "xrGetVulkanInstanceExtensionsKHR", reinterpret_cast<PFN_xrVoidFunction*>(&xrGetVulkanInstanceExtensions)));
-  XR_ASSERT(xrGetInstanceProcAddr(
-      xrInstance_, "xrGetVulkanDeviceExtensionsKHR", reinterpret_cast<PFN_xrVoidFunction*>(&xrGetVulkanDeviceExtensions)));
+  XR_ASSERT(xrGetInstanceProcAddr(xrInstance_, "xrGetVulkanInstanceExtensionsKHR", (PFN_xrVoidFunction*)&xrGetVulkanInstanceExtensions));
+  XR_ASSERT(xrGetInstanceProcAddr(xrInstance_, "xrGetVulkanDeviceExtensionsKHR", (PFN_xrVoidFunction*)&xrGetVulkanDeviceExtensions));
 
   // replace spaces with null terminators in-place so that pointers into the string are valid C strings
   auto parseExtensionString = [](std::string& storage, std::vector<const char*>& outPtrs) {
@@ -1176,8 +1235,8 @@ void VulkanApp::initXrSwapchains() {
           VK_FORMAT_R8G8B8A8_UNORM,
           VK_FORMAT_B8G8R8A8_UNORM,
       },
-      static_cast<VkFormat>(formats[0]));
-  LLOGD("OpenXR color format: VkFormat %d\n", static_cast<int>(vkColorFormat));
+      VkFormat(formats[0]));
+  LLOGD("OpenXR color format: VkFormat %d\n", (int)vkColorFormat);
 
   const VkFormat vkDepthFormat = selectFormat(
       {
@@ -1214,8 +1273,7 @@ void VulkanApp::initXrSwapchains() {
       uint32_t numImages = 0;
       XR_ASSERT(xrEnumerateSwapchainImages(sc.swapchain, 0, &numImages, nullptr));
       sc.images.resize(numImages, {.type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
-      XR_ASSERT(
-          xrEnumerateSwapchainImages(sc.swapchain, numImages, &numImages, reinterpret_cast<XrSwapchainImageBaseHeader*>(sc.images.data())));
+      XR_ASSERT(xrEnumerateSwapchainImages(sc.swapchain, numImages, &numImages, (XrSwapchainImageBaseHeader*)sc.images.data()));
 
       sc.textures.resize(numImages);
       for (uint32_t i = 0; i < numImages; i++) {
@@ -1274,8 +1332,7 @@ void VulkanApp::initXrSwapchains() {
       uint32_t numImages = 0;
       XR_ASSERT(xrEnumerateSwapchainImages(dsc.swapchain, 0, &numImages, nullptr));
       dsc.images.resize(numImages, {.type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
-      XR_ASSERT(xrEnumerateSwapchainImages(
-          dsc.swapchain, numImages, &numImages, reinterpret_cast<XrSwapchainImageBaseHeader*>(dsc.images.data())));
+      XR_ASSERT(xrEnumerateSwapchainImages(dsc.swapchain, numImages, &numImages, (XrSwapchainImageBaseHeader*)dsc.images.data()));
 
       dsc.textures.resize(numImages);
       for (uint32_t i = 0; i < numImages; i++) {
@@ -1319,7 +1376,7 @@ void VulkanApp::initXrSwapchains() {
   LLOGL("OpenXR swapchains created: %ux%u per eye, %u images\n",
         xrSwapchains_[0].width,
         xrSwapchains_[0].height,
-        static_cast<uint32_t>(xrSwapchains_[0].images.size()));
+        (uint32_t)xrSwapchains_[0].images.size());
 }
 
 void VulkanApp::destroyXrSwapchains() {
@@ -1355,7 +1412,7 @@ void VulkanApp::pollXrEvents() {
   while (xrPollEvent(xrInstance_, &event) == XR_SUCCESS) {
     switch (event.type) {
     case XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED: {
-      const XrEventDataSessionStateChanged* stateEvent = reinterpret_cast<const XrEventDataSessionStateChanged*>(&event);
+      const XrEventDataSessionStateChanged* stateEvent = (XrEventDataSessionStateChanged*)&event;
       xrSessionState_ = stateEvent->state;
       LLOGL("OpenXR session state: %s\n", lvk::xrSessionStateToString(xrSessionState_));
       switch (xrSessionState_) {
@@ -1394,10 +1451,10 @@ void VulkanApp::pollXrEvents() {
 }
 
 mat4 VulkanApp::xrCreateProjectionMatrix(const XrFovf& fov, float nearZ, float farZ) {
-  const float tanL = std::tan(fov.angleLeft);
-  const float tanR = std::tan(fov.angleRight);
-  const float tanU = std::tan(fov.angleUp);
-  const float tanD = std::tan(fov.angleDown);
+  const float tanL = tanf(fov.angleLeft);
+  const float tanR = tanf(fov.angleRight);
+  const float tanU = tanf(fov.angleUp);
+  const float tanD = tanf(fov.angleDown);
 
   const float tanW = tanR - tanL;
   const float tanH = tanU - tanD;
@@ -1488,13 +1545,13 @@ bool VulkanApp::renderXrFrame(DrawFrameFunc& drawFrame) {
     }
 
     // populate render views
-    const float w = static_cast<float>(xrSwapchains_[eye].width);
-    const float h = static_cast<float>(xrSwapchains_[eye].height);
+    const float w = (float)xrSwapchains_[eye].width;
+    const float h = (float)xrSwapchains_[eye].height;
     renderViews[eye] = {
         .proj = xrCreateProjectionMatrix(xrViews[eye].fov, 0.1f, 100.0f),
         .view = xrCreateViewMatrix(xrViews[eye].pose),
         .viewport = {0.0f, 0.0f, w, h, 0.0f, 1.0f},
-        .scissorRect = {0, 0, static_cast<uint32_t>(w), static_cast<uint32_t>(h)},
+        .scissorRect = {0, 0, (uint32_t)w, (uint32_t)h},
         .colorTexture = xrSwapchains_[eye].textures[colorImageIndices[eye]],
         .depthTexture = hasDepth[eye] ? xrDepthSwapchains_[eye].textures[depthImageIndices[eye]] : lvk::TextureHandle{},
         .aspectRatio = w / h,
@@ -1530,7 +1587,7 @@ bool VulkanApp::renderXrFrame(DrawFrameFunc& drawFrame) {
                 .imageRect =
                     {
                         .offset = {0, 0},
-                        .extent = {static_cast<int32_t>(xrSwapchains_[eye].width), static_cast<int32_t>(xrSwapchains_[eye].height)},
+                        .extent = {(int32_t)xrSwapchains_[eye].width, (int32_t)xrSwapchains_[eye].height},
                     },
             },
     };
@@ -1542,7 +1599,7 @@ bool VulkanApp::renderXrFrame(DrawFrameFunc& drawFrame) {
       .viewCount = 2,
       .views = projectionViews,
   };
-  const XrCompositionLayerBaseHeader* layers[] = {reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projectionLayer)};
+  const XrCompositionLayerBaseHeader* layers[] = {(XrCompositionLayerBaseHeader*)&projectionLayer};
 
   const XrFrameEndInfo frameEndInfo = {
       .type = XR_TYPE_FRAME_END_INFO,

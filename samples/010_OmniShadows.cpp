@@ -9,8 +9,6 @@
 
 #include "VulkanApp.h"
 
-#include <cmath>
-
 #include "lmath/GeometryShapes.h"
 
 // Bilingual: GLSL (default) and Slang. Define the macro LVK_DEMO_WITH_SLANG to switch to Slang.
@@ -396,9 +394,9 @@ struct PerFrameShadow {
 
 struct PerLight {
   vec4 lightPos;
-  float shadowNear = 0.0f;
-  float shadowFar = 0.0f;
-  uint32_t shadowMap = 0;
+  float shadowNear;
+  float shadowFar;
+  uint32_t shadowMap;
 };
 
 VULKAN_APP_MAIN {
@@ -502,7 +500,7 @@ VULKAN_APP_MAIN {
   lvk::Holder<lvk::TextureHandle> shadowMap = ctx->createTexture({
       .type = lvk::TextureType_Cube,
       .format = lvk::Format_Z_UN16, // `Mali-G925` does not work with VK_FORMAT_D32_SFLOAT
-      .dimensions = {.width = shadowMapSize, .height = shadowMapSize},
+      .dimensions = {shadowMapSize, shadowMapSize},
       .usage = lvk::TextureUsageBits_Sampled | lvk::TextureUsageBits_Attachment,
       .debugName = "Texture: shadow map",
   });
@@ -528,12 +526,12 @@ VULKAN_APP_MAIN {
       .debugName = "Pipeline: shadow",
   });
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     LVK_PROFILER_FUNCTION();
 
     const float fov = glm::radians(45.0f);
     const float fovShadow = glm::radians(90.0f);
-    const vec3 lightPos = vec3(4.5f * std::cos(app.getSimulatedTime()), 4.5f * std::sin(app.getSimulatedTime()), 5.0f);
+    const vec3 lightPos = vec3(4.5f * cosf(app.getSimulatedTime()), 4.5f * sinf(app.getSimulatedTime()), 5.0f);
     const PerLight perLight = {
         .lightPos = vec4(lightPos, 1.0f),
         .shadowNear = 0.1f,
@@ -574,7 +572,7 @@ VULKAN_APP_MAIN {
           .perLight = ctx->gpuAddress(bufPerLight),
       };
       buffer.cmdPushConstants(bindings);
-      buffer.cmdDraw(static_cast<uint32_t>(vertexData.size()));
+      buffer.cmdDraw(vertexData.size());
     };
 
     modelMatrices[0] = mat4(1.0f);
@@ -596,13 +594,8 @@ VULKAN_APP_MAIN {
         });
     {
       buffer.cmdBindRenderPipeline(renderPipelineState_Shadow_);
-      buffer.cmdBindViewport({.x = 0.0f,
-                              .y = 0.0f,
-                              .width = static_cast<float>(shadowMapSize),
-                              .height = static_cast<float>(shadowMapSize),
-                              .minDepth = 0.0f,
-                              .maxDepth = +1.0f});
-      buffer.cmdBindScissorRect({.x = 0, .y = 0, .width = shadowMapSize, .height = shadowMapSize});
+      buffer.cmdBindViewport({0.0f, 0.0f, (float)shadowMapSize, (float)shadowMapSize, 0.0f, +1.0f});
+      buffer.cmdBindScissorRect({0, 0, shadowMapSize, shadowMapSize});
       buffer.cmdPushDebugGroupLabel("Render Shadow", 0xff0000ff);
       buffer.cmdBindDepthState({.compareOp = lvk::CompareOp_Less, .isDepthWriteEnabled = true});
       drawMesh(bufPerFrameShadow);

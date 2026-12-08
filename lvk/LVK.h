@@ -147,13 +147,11 @@ class Holder final {
     lvk::destroy(ctx_, handle_);
   }
   Holder(const Holder&) = delete;
-  // NOLINTNEXTLINE(performance-noexcept-move-constructor, facebook-hte-MoveNoexcept)
   Holder(Holder&& other) : ctx_(other.ctx_), handle_(other.handle_) {
     other.ctx_ = nullptr;
     other.handle_ = HandleType{};
   }
   Holder& operator=(const Holder&) = delete;
-  // NOLINTNEXTLINE(performance-noexcept-move-constructor)
   Holder& operator=(Holder&& other) {
     std::swap(ctx_, other.ctx_);
     std::swap(handle_, other.handle_);
@@ -464,8 +462,8 @@ struct StencilFaceState {
   StencilOp depthFailureOp = StencilOp_Keep;
   StencilOp depthStencilPassOp = StencilOp_Keep;
   CompareOp stencilCompareOp = CompareOp_AlwaysPass;
-  uint32_t readMask = static_cast<uint32_t>(~0);
-  uint32_t writeMask = static_cast<uint32_t>(~0);
+  uint32_t readMask = (uint32_t)~0;
+  uint32_t writeMask = (uint32_t)~0;
   uint32_t reference = 0;
 };
 
@@ -1266,6 +1264,8 @@ struct Dependencies {
   ldr::Span<TextureHandle> sampledImages = {};
   ldr::Span<TextureHandle> storageImages = {};
   ldr::Span<BufferHandle> buffers = {};
+  // stages that wrote `buffers` before this command; add more if `buffers` were written by other stages
+  PipelineStageFlags buffersSrcStages = PipelineStageBits_Compute | PipelineStageBits_Transfer;
   ldr::Span<TextureHandle> inputAttachments = {};
   ldr::Span<TensorHandle> tensors = {};
   // Cross-queue waits only: dependencies on work submitted to the *other* queue. Same-queue ordering is already
@@ -1283,7 +1283,6 @@ struct Barrier {
   AccessFlags dstAccess = 0;
 };
 
-// NOLINTNEXTLINE(clang-diagnostic-deprecated-copy-with-dtor)
 class ICommandBuffer {
  public:
   virtual ~ICommandBuffer() = default;
@@ -1536,11 +1535,13 @@ class IContext {
   virtual bool supportsRayTracingPipeline() const = 0;
   virtual bool supportsOpacityMicromap() const = 0; // VK_KHR_opacity_micromap
   virtual bool supportsShaderInterlock() const = 0;
+  virtual bool supportsCooperativeMatrix() const = 0; // VK_KHR_cooperative_matrix
   virtual bool supportsTextureFormat(Format format, TextureUsageFlags usageFlags = TextureUsageBits_Sampled) const = 0;
   virtual bool supportsTensorsARM() const = 0;
   virtual bool supportsDataGraphARM() const = 0;
   [[nodiscard]] virtual TensorProperties getTensorProperties() const = 0;
   [[nodiscard]] virtual TensorUsageFlags getTensorFormatSupport(Format format, TensorTiling tiling) const = 0;
+  [[nodiscard]] virtual uint64_t getTensorBufferSize(const TensorDesc& desc) const = 0; // for createTensorBufferAliasing()
 
   // the maximum number of views in a multiview render pass, i.e. 1 unless multiview is supported
   [[nodiscard]] virtual uint32_t getMultiviewMaxViewCount() const = 0;
@@ -1618,6 +1619,10 @@ struct ContextConfig {
   bool enableFragmentShadingRate = false;
 
   uint64_t maxStagingBufferSize = 128ull * 1024ull * 1024ull; // a reasonable default
+
+  // the bindless arrays start this large and double when they run out (every growth recreates all pipelines)
+  uint32_t initialMaxTextures = 16;
+  uint32_t initialMaxSamplers = 16;
 };
 
 [[nodiscard]] bool isDepthOrStencilFormat(lvk::Format format);

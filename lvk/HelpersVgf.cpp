@@ -54,7 +54,7 @@ bool describeResource(const mlsdk::vgflib::ModelResourceTableDecoder& resources,
   }
   const mlsdk::vgflib::DataView<int64_t> shape = resources.getTensorShape(mrtIndex);
   if (!shape.size() || shape.size() > LVK_MAX_TENSOR_RANK) {
-    LLOGW("VGF: resource %u has rank %zu, 1 to %u is supported\n", mrtIndex, shape.size(), static_cast<uint32_t>(LVK_MAX_TENSOR_RANK));
+    LLOGW("VGF: resource %u has rank %zu, 1 to %u is supported\n", mrtIndex, shape.size(), (uint32_t)LVK_MAX_TENSOR_RANK);
     return false;
   }
   for (size_t i = 0; i != shape.size(); i++) {
@@ -63,12 +63,12 @@ bool describeResource(const mlsdk::vgflib::ModelResourceTableDecoder& resources,
       return false;
     }
   }
-  const VkFormat format = static_cast<VkFormat>(resources.getVkFormat(mrtIndex));
+  const VkFormat format = (VkFormat)resources.getVkFormat(mrtIndex);
   if (!isTensorFormatSupported(format)) {
-    LLOGW("VGF: resource %u has an unsupported format %u\n", mrtIndex, static_cast<uint32_t>(format));
+    LLOGW("VGF: resource %u has an unsupported format %u\n", mrtIndex, (uint32_t)format);
     return false;
   }
-  info = {.format = lvk::vkFormatToFormat(format), .rank = static_cast<uint32_t>(shape.size())};
+  info = {.format = lvk::vkFormatToFormat(format), .rank = (uint32_t)shape.size()};
   for (uint32_t i = 0; i != info.rank; i++) {
     info.dimensions[i] = shape[i];
   }
@@ -86,7 +86,7 @@ std::string shapeToString(const VgfModel::TensorInfo& info) {
 int32_t findTensor(const std::vector<VgfModel::TensorInfo>& list, ldr::Span<const int64_t> dims) {
   for (size_t i = 0; i != list.size(); i++) {
     if (list[i].matches(dims)) {
-      return static_cast<int32_t>(i);
+      return (int32_t)i;
     }
   }
   return -1;
@@ -189,9 +189,9 @@ bool VgfModel::load(const void* data, size_t size) {
     impl->entryPoint = "main";
   }
   LLOGL("VGF: segment `%.*s`, module `%.*s`, entry point `%s`, %zu SPIR-V words\n",
-        static_cast<int>(sequence->getSegmentName(segment).size()),
+        (int)sequence->getSegmentName(segment).size(),
         sequence->getSegmentName(segment).data(),
-        static_cast<int>(modules->getModuleName(moduleIdx).size()),
+        (int)modules->getModuleName(moduleIdx).size(),
         modules->getModuleName(moduleIdx).data(),
         impl->entryPoint.c_str(),
         impl->spirv.size());
@@ -202,7 +202,7 @@ bool VgfModel::load(const void* data, size_t size) {
       if (!describeResource(*resources, sequence->getBindingSlotMrtIndex(slots, i), info)) {
         return false;
       }
-      LLOGL("VGF: %s %u: format %u, shape [%s]\n", kind, i, static_cast<uint32_t>(info.format), shapeToString(info).c_str());
+      LLOGL("VGF: %s %u: format %u, shape [%s]\n", kind, i, (uint32_t)info.format, shapeToString(info).c_str());
       list.push_back(info);
     }
     return true;
@@ -239,7 +239,7 @@ bool VgfModel::load(const void* data, size_t size) {
         .rank = info.rank,
         .data = constantData.data(),
     };
-    std::memcpy(c.dimensions, info.dimensions, sizeof(c.dimensions));
+    memcpy(c.dimensions, info.dimensions, sizeof(c.dimensions));
     impl->constants.push_back(c);
     constantsBytes += constantData.size();
   }
@@ -266,11 +266,11 @@ size_t VgfModel::getSpirvSize() const {
 }
 
 uint32_t VgfModel::getNumInputs() const {
-  return pimpl_ ? static_cast<uint32_t>(pimpl_->inputs.size()) : 0;
+  return pimpl_ ? (uint32_t)pimpl_->inputs.size() : 0;
 }
 
 uint32_t VgfModel::getNumOutputs() const {
-  return pimpl_ ? static_cast<uint32_t>(pimpl_->outputs.size()) : 0;
+  return pimpl_ ? (uint32_t)pimpl_->outputs.size() : 0;
 }
 
 const VgfModel::TensorInfo& VgfModel::getInput(uint32_t index) const {
@@ -331,7 +331,7 @@ bool describeBoundTensors(IContext& ctx,
                           Result* outResult) {
   if (handles.size() != infos.size()) {
     Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "The number of tensors does not match the model");
-    LLOGW("VGF: the model has %u %ss, %u given\n", static_cast<uint32_t>(infos.size()), what, static_cast<uint32_t>(handles.size()));
+    LLOGW("VGF: the model has %u %ss, %u given\n", (uint32_t)infos.size(), what, (uint32_t)handles.size());
     return false;
   }
   outDescs.reserve(infos.size());
@@ -339,7 +339,7 @@ bool describeBoundTensors(IContext& ctx,
     TensorDesc desc = ctx.getTensorDesc(handles[i]);
     if (desc.format != infos[i].format || !infos[i].matches({desc.dimensions, desc.rank})) {
       Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "A tensor does not match the model");
-      LLOGW("VGF: %s %u does not match the model\n", what, static_cast<uint32_t>(i));
+      LLOGW("VGF: %s %u does not match the model\n", what, (uint32_t)i);
       return false;
     }
     desc.data = nullptr;

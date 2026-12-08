@@ -7,9 +7,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <cmath>
-#include <cstdio>
-#include <cstring>
 #include <filesystem>
 
 #include "VulkanApp.h"
@@ -43,13 +40,13 @@ float IoD = 0.01f; // adjustable interocular distance
 VirtualTrackball g_Trackball;
 
 struct Planet {
-  float radius = 0.0f;
-  float orbitalRadius = 0.0f;
-  float globalOrbitalSpeed = 0.0f;
-  float localOrbitalSpeed = 0.0f;
-  float axialTilt = 0.0f;
-  float orbitalInclination = 0.0f;
-  const char* textureName = nullptr;
+  float radius;
+  float orbitalRadius;
+  float globalOrbitalSpeed;
+  float localOrbitalSpeed;
+  float axialTilt;
+  float orbitalInclination;
+  const char* textureName;
 };
 
 // overall scale of the planetary system
@@ -838,7 +835,7 @@ struct OrbitAnimator final {
   , rotationAngle(angle) {}
 
   void update(float deltaSeconds) {
-    rotationAngle = std::fmod(rotationAngle + rotationSpeed * deltaSeconds, 360.0f);
+    rotationAngle = fmodf(rotationAngle + rotationSpeed * deltaSeconds, 360.0f);
     transform = glm::rotate(mat4(1.0f), glm::radians(rotationAngle), normalizedRotationAxis);
   }
 
@@ -859,7 +856,7 @@ struct OrbitAnimationGroup final {
 
     for (OrbitAnimator& anim : animationGroup_) {
       anim.update(deltaSeconds);
-      const bool applyTranslation = anim.orbitalRadius != 0.0f;
+      const bool applyTranslation = (anim.orbitalRadius != 0.0f) ? true : false;
       const mat4 translation = applyTranslation ? glm::translate(mat4(1.0f), vec3(0.0f, anim.orbitalRadius, 0.0f)) : mat4(1.0f);
       transform = translation * anim.transform * transform;
     }
@@ -897,10 +894,8 @@ struct Material final {
   lvk::RenderPipelineHandle pipelineW;
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 struct Scene final {
   Scene() = default;
-  ~Scene() = default;
   Scene(Scene&) = delete;
   Scene(Scene&&) = default;
   Scene& operator=(Scene&) = delete;
@@ -923,7 +918,7 @@ struct Scene final {
 
   void createMaterial(SceneNode* node, const Material& mat) {
     materials.emplace_back(mat);
-    node->materialIdx = static_cast<int>(materials.size()) - 1;
+    node->materialIdx = (int)materials.size() - 1;
   }
 };
 
@@ -1005,7 +1000,7 @@ lvk::Holder<lvk::TextureHandle> loadTextureCubeFromFile(VulkanApp& app, const st
   }
 
   int sourceWidth, sourceHeight;
-  uint8_t* pixels = stbi_load_from_memory(fileData.data(), static_cast<int>(fileData.size()), &sourceWidth, &sourceHeight, nullptr, 4);
+  uint8_t* pixels = stbi_load_from_memory(fileData.data(), (int)fileData.size(), &sourceWidth, &sourceHeight, nullptr, 4);
   SCOPE_EXIT {
     if (pixels)
       stbi_image_free(pixels);
@@ -1056,7 +1051,7 @@ lvk::TextureHandle loadTextureFromFile(VulkanApp& app, const std::string& fileNa
   int numComponents = 0;
 
   stbi_set_flip_vertically_on_load(0);
-  void* pixels = stbi_load_from_memory(fileData.data(), static_cast<int>(fileData.size()), &w, &h, &numComponents, 4);
+  void* pixels = stbi_load_from_memory(fileData.data(), (int)fileData.size(), &w, &h, &numComponents, 4);
 
   if (!pixels) {
     LLOGL("Failed to decode texture `%s`\n", name.c_str());
@@ -1071,7 +1066,7 @@ lvk::TextureHandle loadTextureFromFile(VulkanApp& app, const std::string& fileNa
   lvk::Holder<lvk::TextureHandle> tex = app.ctx_->createTexture({
       .type = lvk::TextureType_2D,
       .format = lvk::Format_RGBA_UN8,
-      .dimensions = {static_cast<uint32_t>(w), static_cast<uint32_t>(h)},
+      .dimensions = {uint32_t(w), uint32_t(h)},
       .usage = lvk::TextureUsageBits_Sampled,
       .data = pixels,
       .debugName = fileName.c_str(),
@@ -1106,6 +1101,20 @@ ShaderModules loadShaderProgram(lvk::IContext* ctx,
   return sm;
 }
 
+ShaderModules loadShaderProgram(lvk::IContext* ctx, const char* codeVS, const char* codeFS) {
+  lvk::Holder<lvk::ShaderModuleHandle> vert = ctx->createShaderModule({codeVS, lvk::Stage_Vert, "Shader Module: vert"});
+  lvk::Holder<lvk::ShaderModuleHandle> frag = ctx->createShaderModule({codeFS, lvk::Stage_Frag, "Shader Module: frag"});
+
+  const ShaderModules sm = {vert, frag};
+
+  // ownership
+  vulkanState.shaderModules.emplace_back(std::move(vert));
+  vulkanState.shaderModules.emplace_back(std::move(frag));
+
+  return sm;
+}
+
+namespace {
 struct MemFile {
   std::vector<uint8_t> data;
   size_t offset = 0;
@@ -1127,14 +1136,15 @@ size_t memFileRead(void* filePtr, void* dst, size_t bytes, void* /*userData*/) {
   MemFile* file = static_cast<MemFile*>(filePtr);
   const size_t remaining = file->data.size() - file->offset;
   const size_t toRead = (bytes < remaining) ? bytes : remaining;
-  std::memcpy(dst, file->data.data() + file->offset, toRead);
+  memcpy(dst, file->data.data() + file->offset, toRead);
   file->offset += toRead;
   return toRead;
 }
 unsigned long memFileSize(void* filePtr, void* /*userData*/) {
   MemFile* file = static_cast<MemFile*>(filePtr);
-  return static_cast<unsigned long>(file->data.size());
+  return (unsigned long)file->data.size();
 }
+} // namespace
 
 std::vector<GeometryShapes::Vertex> loadMeshFromFile(VulkanApp& app, const char* fileName) {
   const std::string path = (std::filesystem::path(app.folderContentRoot_) / "src/solarsystem" / fileName).string();
@@ -1186,7 +1196,7 @@ Scene createSolarSystemScene(VulkanApp& app) {
 
 #if !defined(ANDROID)
 #if LVK_WITH_GLFW
-  app.addKeyCallback([](GLFWwindow* /*window*/, int key, int, int action, int) {
+  app.addKeyCallback([](GLFWwindow* window, int key, int, int action, int) {
     if (key == GLFW_KEY_X && action == GLFW_PRESS) {
       g_Wireframe = !g_Wireframe;
     } else if (key == GLFW_KEY_P && action == GLFW_PRESS) {
@@ -1221,8 +1231,8 @@ Scene createSolarSystemScene(VulkanApp& app) {
         .pipeline = vulkanState.materialDefault,
         .pipelineW = vulkanState.materialDefaultW,
     };
-    const bool isSun = std::strstr(planets[i].textureName, "_sun") != nullptr;
-    const bool isMoon = std::strstr(planets[i].textureName, "_moon") != nullptr;
+    const bool isSun = strstr(planets[i].textureName, "_sun") != nullptr;
+    const bool isMoon = strstr(planets[i].textureName, "_moon") != nullptr;
     if (isSun) {
       Material sunMaterial = planetMaterial;
       sunMaterial.twoSided = true;
@@ -1520,14 +1530,14 @@ VULKAN_APP_MAIN {
 
   for (uint32_t i = 0; i != ctx->getNumSwapchainImages(); i++) {
     char debugName[256] = {0};
-    std::snprintf(debugName, sizeof(debugName) - 1, "Buffer: bufModelMatrices #%u", i);
+    snprintf(debugName, sizeof(debugName) - 1, "Buffer: bufModelMatrices #%u", i);
     vulkanState.bufModelMatrices.emplace_back(ctx->createBuffer({
         .usage = lvk::BufferUsageBits_Storage,
         .storage = lvk::StorageType_HostVisible,
         .size = sizeof(mat4) * scene.meshes.size(),
         .debugName = debugName,
     }));
-    std::snprintf(debugName, sizeof(debugName) - 1, "Buffer: bufNormalMatrices #%u", i);
+    snprintf(debugName, sizeof(debugName) - 1, "Buffer: bufNormalMatrices #%u", i);
     vulkanState.bufNormalMatrices.emplace_back(ctx->createBuffer({
         .usage = lvk::BufferUsageBits_Storage,
         .storage = lvk::StorageType_HostVisible,
@@ -1577,7 +1587,7 @@ VULKAN_APP_MAIN {
 
     if (mesh.mesh->firstVertex == -1) {
       // pack all different mesh objects into one giant vertex buffer
-      mesh.mesh->firstVertex = static_cast<int>(allVertices.size());
+      mesh.mesh->firstVertex = (int)allVertices.size();
       allVertices.reserve(allVertices.size() + mesh.mesh->vertices.size());
       allVertices.insert(allVertices.end(), mesh.mesh->vertices.begin(), mesh.mesh->vertices.end());
     }
@@ -1587,12 +1597,12 @@ VULKAN_APP_MAIN {
     flatRenderQueue.push_back(RenderOp{
         .pipeline = m.pipeline,
         .pipelineW = m.pipelineW ? m.pipelineW : m.pipeline,
-        .firstVertex = static_cast<uint32_t>(mesh.mesh->firstVertex),
-        .numVertices = static_cast<uint32_t>(mesh.mesh->vertices.size()),
+        .firstVertex = (uint32_t)mesh.mesh->firstVertex,
+        .numVertices = (uint32_t)mesh.mesh->vertices.size(),
         .drawData =
             {
-                .idMatrix = static_cast<uint32_t>(i),
-                .idMaterial = static_cast<uint32_t>(materialIdx),
+                .idMatrix = (uint32_t)i,
+                .idMaterial = (uint32_t)materialIdx,
             },
     });
   }
@@ -1608,11 +1618,11 @@ VULKAN_APP_MAIN {
   // we need multi-layered framebuffer textures for multiview rendering
   for (uint32_t i = 0; i != ctx->getNumSwapchainImages(); i++) {
     char debugName[256] = {0};
-    std::snprintf(debugName, sizeof(debugName) - 1, "Offscreen (color #%u)", i);
+    snprintf(debugName, sizeof(debugName) - 1, "Offscreen (color #%u)", i);
     vulkanState.texColor.emplace_back(app.ctx_->createTexture({
         .type = lvk::TextureType_2D,
         .format = ctx->getSwapchainFormat(),
-        .dimensions = {static_cast<uint32_t>(app.width_) / 2, static_cast<uint32_t>(app.height_)},
+        .dimensions = {uint32_t(app.width_) / 2, uint32_t(app.height_)},
         .numLayers = 2,
         .usage = lvk::TextureUsageBits_Attachment,
         .debugName = debugName,
@@ -1621,7 +1631,7 @@ VULKAN_APP_MAIN {
   vulkanState.texDepth = app.ctx_->createTexture({
       .type = lvk::TextureType_2D,
       .format = app.getDepthFormat(),
-      .dimensions = {static_cast<uint32_t>(app.width_) / 2, static_cast<uint32_t>(app.height_)},
+      .dimensions = {uint32_t(app.width_) / 2, uint32_t(app.height_)},
       .numLayers = 2,
       .usage = lvk::TextureUsageBits_Attachment,
       .debugName = "Offscreen (depth)",
@@ -1654,11 +1664,11 @@ VULKAN_APP_MAIN {
     std::vector<DrawData> drawData;
 
     for (RenderOp& ROP : renderQueueOpaque) {
-      ROP.idDrawData = static_cast<uint32_t>(drawData.size());
+      ROP.idDrawData = (uint32_t)drawData.size();
       drawData.push_back(ROP.drawData);
     }
     for (RenderOp& ROP : renderQueueTransparent) {
-      ROP.idDrawData = static_cast<uint32_t>(drawData.size());
+      ROP.idDrawData = (uint32_t)drawData.size();
       drawData.push_back(ROP.drawData);
     }
     vulkanState.bufDrawData = ctx->createBuffer({
@@ -1682,7 +1692,7 @@ VULKAN_APP_MAIN {
     // always store the 1st ROP
     batchedROPs.emplace_back(ROPs[0]);
 
-    const RenderOp* prevROP = ROPs.data();
+    const RenderOp* prevROP = &ROPs[0];
     const RenderOp* ROP = &ROPs[1];
 
     for (size_t i = 1; i != size; i++, ROP++, prevROP++) {
@@ -1754,29 +1764,20 @@ VULKAN_APP_MAIN {
         // https://paulbourke.net/stereographics/stereorender/
         const float focalLength = 0.5f;
         const float aspect = aspectRatio * 0.5f;
-        const float wd2 = nearPlane * std::tan(fov / 2.0f);
+        const float wd2 = nearPlane * tan(fov / 2.0f);
         const float D = 0.5f * IoD * nearPlane / focalLength;
         const mat4 proj0 = glm::frustum(-aspect * wd2 - D, aspect * wd2 - D, -wd2, wd2, nearPlane, farPlane); // left
         const mat4 proj1 = glm::frustum(-aspect * wd2 + D, aspect * wd2 + D, -wd2, wd2, nearPlane, farPlane); // right
         const mat4 T0 = glm::translate(glm::mat4(1.0f), vec3(+1, 0, 0) * IoD * 0.5f);
         const mat4 T1 = glm::translate(glm::mat4(1.0f), vec3(-1, 0, 0) * IoD * 0.5f);
-        const float halfW = static_cast<float>(w) / 2.0f;
+        const float halfW = float(w) / 2.0f;
         return {
-            {proj0,
-             view * T0,
-             lvk::Viewport{.x = 0, .y = 0, .width = halfW, .height = static_cast<float>(h)},
-             lvk::ScissorRect{.x = 0, .y = 0, .width = static_cast<uint32_t>(halfW), .height = static_cast<uint32_t>(h)}},
-            {proj1,
-             view * T1,
-             lvk::Viewport{.x = 0, .y = 0, .width = halfW, .height = static_cast<float>(h)},
-             lvk::ScissorRect{.x = 0, .y = 0, .width = static_cast<uint32_t>(halfW), .height = static_cast<uint32_t>(h)}},
+            {proj0, view * T0, lvk::Viewport{0, 0, halfW, float(h)}, lvk::ScissorRect{0, 0, (uint32_t)halfW, (uint32_t)h}},
+            {proj1, view * T1, lvk::Viewport{0, 0, halfW, float(h)}, lvk::ScissorRect{0, 0, (uint32_t)halfW, (uint32_t)h}},
         };
       }
       const mat4 proj = glm::perspective(fov, aspectRatio, nearPlane, farPlane);
-      return {{proj,
-               view,
-               lvk::Viewport{.x = 0, .y = 0, .width = static_cast<float>(w), .height = static_cast<float>(h)},
-               lvk::ScissorRect{.x = 0, .y = 0, .width = static_cast<uint32_t>(w), .height = static_cast<uint32_t>(h)}}};
+      return {{proj, view, lvk::Viewport{0, 0, float(w), float(h)}, lvk::ScissorRect{0, 0, (uint32_t)w, (uint32_t)h}}};
     }(app.width_, app.height_, aspectRatio, view);
 
     lvk::ICommandBuffer& buf = ctx->acquireCommandBuffer();
@@ -1802,17 +1803,16 @@ VULKAN_APP_MAIN {
       };
       // update per-frame buffers for all render views - we should do it outside of a render pass
       const PerFrameBuffer perFrame =
-          g_MultiViewStereo
-              ? PerFrameBuffer{.proj = {views[0].proj, views[1].proj},
-                               .view = {views[0].view, views[1].view},
-                               .time = static_cast<float>(app.getSimulatedTime())}
-              : PerFrameBuffer{.proj = {views[0].proj}, .view = {views[0].view}, .time = static_cast<float>(app.getSimulatedTime())};
+          g_MultiViewStereo ? PerFrameBuffer{.proj = {views[0].proj, views[1].proj},
+                                             .view = {views[0].view, views[1].view},
+                                             .time = (float)app.getSimulatedTime()}
+                            : PerFrameBuffer{.proj = {views[0].proj}, .view = {views[0].view}, .time = (float)app.getSimulatedTime()};
       buf.cmdUpdateBuffer(vulkanState.bufPerFrame, perFrame);
       buf.cmdBindVertexBuffer(0, vulkanState.bufVertices, 0);
 
       buf.cmdBeginRendering({.color = {{.loadOp = lvk::LoadOp_Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}}},
                              .depth = {.loadOp = lvk::LoadOp_Clear, .clearDepth = 1.0f},
-                             .layerCount = static_cast<uint32_t>(views.size()),
+                             .layerCount = (uint32_t)views.size(),
                              .viewMask = g_MultiViewStereo ? 0b11 : 0u},
                             fb);
       for (const RenderView& v : views) {

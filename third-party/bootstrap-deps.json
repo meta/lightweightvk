@@ -164,7 +164,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/ocornut/imgui.git",
-        "revision": "v1.93.0"
+        "revision": "v1.93.1"
     }
 },
 {
@@ -172,7 +172,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/epezent/implot",
-        "revision": "851cdbdd60d1dfb64c23e987969694de0f547a6b"
+        "revision": "v1.1"
     }
 },
 {
@@ -270,7 +270,7 @@
     "source": {
         "type": "git",
         "url": "https://github.com/shader-slang/slang",
-        "revision": "v2026.20",
+        "revision": "v2026.23",
         "recursive": true
     }
 },
@@ -321,6 +321,16 @@
         "type": "git",
         "url": "https://github.com/KhronosGroup/SPIRV-Cross.git",
         "revision": "vulkan-sdk-1.4.357.0",
+        "recursive": false
+    }
+},
+{
+    "name": "neural-graphics-sdk",
+    "predicate": "os.environ.get('LVK_WITH_TENSORS') == 'ON'",
+    "source": {
+        "type": "git",
+        "url": "https://github.com/rokuz/neural-graphics-sdk-for-game-engines.git",
+        "revision": "84c9e660900691a1602047c00a5dd9d8fc94ef13",
         "recursive": false
     }
 },

@@ -7,7 +7,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -51,22 +50,22 @@ extern "C" VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL lvp_GetInstanceProcAddr(VkIn
 uint32_t lvk::VulkanPipelineBuilder::numPipelinesCreated_ = 0;
 
 static_assert(lvk::HWDeviceDesc::LVK_MAX_PHYSICAL_DEVICE_NAME_SIZE == VK_MAX_PHYSICAL_DEVICE_NAME_SIZE);
-static_assert(lvk::Swizzle_Default == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_IDENTITY));
-static_assert(lvk::Swizzle_0 == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_ZERO));
-static_assert(lvk::Swizzle_1 == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_ONE));
-static_assert(lvk::Swizzle_R == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_R));
-static_assert(lvk::Swizzle_G == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_G));
-static_assert(lvk::Swizzle_B == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_B));
-static_assert(lvk::Swizzle_A == static_cast<uint32_t>(VK_COMPONENT_SWIZZLE_A));
-static_assert(lvk::ShadingRateCombinerOp_Keep == static_cast<uint32_t>(VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR));
-static_assert(lvk::ShadingRateCombinerOp_Replace == static_cast<uint32_t>(VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR));
-static_assert(lvk::ShadingRateCombinerOp_Min == static_cast<uint32_t>(VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MIN_KHR));
-static_assert(lvk::ShadingRateCombinerOp_Max == static_cast<uint32_t>(VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MAX_KHR));
-static_assert(lvk::ShadingRateCombinerOp_Mul == static_cast<uint32_t>(VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MUL_KHR));
-static_assert(lvk::ColorComponentBit_R == static_cast<uint32_t>(VK_COLOR_COMPONENT_R_BIT));
-static_assert(lvk::ColorComponentBit_G == static_cast<uint32_t>(VK_COLOR_COMPONENT_G_BIT));
-static_assert(lvk::ColorComponentBit_B == static_cast<uint32_t>(VK_COLOR_COMPONENT_B_BIT));
-static_assert(lvk::ColorComponentBit_A == static_cast<uint32_t>(VK_COLOR_COMPONENT_A_BIT));
+static_assert(lvk::Swizzle_Default == (uint32_t)VK_COMPONENT_SWIZZLE_IDENTITY);
+static_assert(lvk::Swizzle_0 == (uint32_t)VK_COMPONENT_SWIZZLE_ZERO);
+static_assert(lvk::Swizzle_1 == (uint32_t)VK_COMPONENT_SWIZZLE_ONE);
+static_assert(lvk::Swizzle_R == (uint32_t)VK_COMPONENT_SWIZZLE_R);
+static_assert(lvk::Swizzle_G == (uint32_t)VK_COMPONENT_SWIZZLE_G);
+static_assert(lvk::Swizzle_B == (uint32_t)VK_COMPONENT_SWIZZLE_B);
+static_assert(lvk::Swizzle_A == (uint32_t)VK_COMPONENT_SWIZZLE_A);
+static_assert(lvk::ShadingRateCombinerOp_Keep == (uint32_t)VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR);
+static_assert(lvk::ShadingRateCombinerOp_Replace == (uint32_t)VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR);
+static_assert(lvk::ShadingRateCombinerOp_Min == (uint32_t)VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MIN_KHR);
+static_assert(lvk::ShadingRateCombinerOp_Max == (uint32_t)VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MAX_KHR);
+static_assert(lvk::ShadingRateCombinerOp_Mul == (uint32_t)VK_FRAGMENT_SHADING_RATE_COMBINER_OP_MUL_KHR);
+static_assert(lvk::ColorComponentBit_R == (uint32_t)VK_COLOR_COMPONENT_R_BIT);
+static_assert(lvk::ColorComponentBit_G == (uint32_t)VK_COLOR_COMPONENT_G_BIT);
+static_assert(lvk::ColorComponentBit_B == (uint32_t)VK_COLOR_COMPONENT_B_BIT);
+static_assert(lvk::ColorComponentBit_A == (uint32_t)VK_COLOR_COMPONENT_A_BIT);
 static_assert(sizeof(lvk::AccelStructInstance) == sizeof(VkAccelerationStructureInstanceKHR));
 static_assert(sizeof(lvk::mat3x4) == sizeof(VkTransformMatrixKHR));
 static_assert(sizeof(lvk::ClearColorValue) == sizeof(VkClearColorValue));
@@ -104,10 +103,10 @@ uint64_t getAlignedAddress(uint64_t addr, uint64_t align) {
 }
 
 void replaceAll(std::string& s, const char* oldStr, const char* newStr) {
-  const size_t oldLen = std::strlen(oldStr);
-  const size_t newLen = std::strlen(newStr);
+  const size_t oldLen = strlen(oldStr);
+  const size_t newLen = strlen(newStr);
   size_t offset = 0;
-  while (const char* pos = std::strstr(s.c_str() + offset, oldStr)) {
+  while (const char* pos = strstr(s.c_str() + offset, oldStr)) {
     offset = pos - s.c_str();
     s.replace(offset, oldLen, newStr);
     offset += newLen;
@@ -117,12 +116,12 @@ void replaceAll(std::string& s, const char* oldStr, const char* newStr) {
 // Erases every "[...]" that immediately follows `varName` in `s`.
 // Example: stripArrayIndex("kSamplersYUV[textureId]", "kSamplersYUV") rewrites "kSamplersYUV[textureId]" to "kSamplersYUV".
 void stripArrayIndex(std::string& s, const char* varName) {
-  const size_t nameLen = std::strlen(varName);
+  const size_t nameLen = strlen(varName);
   size_t offset = 0;
-  while (const char* pos = std::strstr(s.c_str() + offset, varName)) {
+  while (const char* pos = strstr(s.c_str() + offset, varName)) {
     offset = pos - s.c_str() + nameLen;
     if (offset < s.size() && s[offset] == '[') {
-      const char* close = std::strchr(s.c_str() + offset, ']');
+      const char* close = strchr(s.c_str() + offset, ']');
       if (close) {
         s.erase(offset, close - s.c_str() - offset + 1);
       }
@@ -141,11 +140,11 @@ VKAPI_ATTR VkBool32 VKAPI_CALL vulkanDebugCallback(VkDebugUtilsMessageSeverityFl
   const bool isError = (msgSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0;
   const bool isWarning = (msgSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0;
 
-  const size_t len = cbData->pMessage ? std::strlen(cbData->pMessage) : 128u;
+  const size_t len = cbData->pMessage ? strlen(cbData->pMessage) : 128u;
 
   LVK_ASSERT(len < 65536);
 
-  char* errorName = static_cast<char*>(alloca(len + 1));
+  char* errorName = (char*)alloca(len + 1);
   int object = 0;
   void* handle = nullptr;
   char typeName[128] = {};
@@ -160,19 +159,19 @@ VKAPI_ATTR VkBool32 VKAPI_CALL vulkanDebugCallback(VkDebugUtilsMessageSeverityFl
 #endif // LVK_WITH_MINILOG
 
   if (!isError && !isWarning && cbData->pMessageIdName) {
-    if (std::strcmp(cbData->pMessageIdName, "Loader Message") == 0) {
+    if (strcmp(cbData->pMessageIdName, "Loader Message") == 0) {
       return VK_FALSE;
     }
   }
 
-  if (std::sscanf(cbData->pMessage,
-                  "Validation Error: [ %[^]] ] Object %i: handle = %p, type = %127s | MessageID = %p",
-                  errorName,
-                  &object,
-                  &handle,
-                  typeName,
-                  &messageID) >= 2) {
-    const char* message = std::strrchr(cbData->pMessage, '|') + 1;
+  if (sscanf(cbData->pMessage,
+             "Validation Error: [ %[^]] ] Object %i: handle = %p, type = %127s | MessageID = %p",
+             errorName,
+             &object,
+             &handle,
+             typeName,
+             &messageID) >= 2) {
+    const char* message = strrchr(cbData->pMessage, '|') + 1;
 
     MINILOG_LOG_PROC(level,
                      "%sValidation layer:\n Validation Error: %s \n Object %i: handle = %p, type = %s\n "
@@ -227,7 +226,7 @@ VkPrimitiveTopology topologyToVkPrimitiveTopology(lvk::Topology t) {
   case lvk::Topology_Patch:
     return VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
   }
-  LVK_ASSERT_MSG(false, "Implement Topology = %u", static_cast<uint32_t>(t));
+  LVK_ASSERT_MSG(false, "Implement Topology = %u", (uint32_t)t);
   return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
 }
 
@@ -622,7 +621,6 @@ VkImageAspectFlags getViewAspectFlags(bool isDepthFormat, bool isStencilFormat, 
  * image's; the view also drops the YCbCr conversion, so the plane reads back as an ordinary color texture.
  */
 VkFormat getImagePlaneVkFormat(VkFormat format, uint32_t plane) {
-  // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (format) {
   case VK_FORMAT_G8_B8R8_2PLANE_420_UNORM:
     return plane ? VK_FORMAT_R8G8_UNORM : VK_FORMAT_R8_UNORM;
@@ -634,7 +632,6 @@ VkFormat getImagePlaneVkFormat(VkFormat format, uint32_t plane) {
 }
 
 std::vector<VkFormat> getCompatibleDepthStencilFormats(lvk::Format format) {
-  // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (format) {
   case lvk::Format_Z_UN16:
     return {VK_FORMAT_D16_UNORM, VK_FORMAT_D16_UNORM_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT};
@@ -737,7 +734,7 @@ void getDeviceExtensionProps(VkPhysicalDevice dev, std::vector<VkExtensionProper
 
 bool hasExtension(const char* ext, const std::vector<VkExtensionProperties>& props) {
   for (const VkExtensionProperties& p : props) {
-    if (std::strcmp(ext, p.extensionName) == 0)
+    if (strcmp(ext, p.extensionName) == 0)
       return true;
   }
   return false;
@@ -781,6 +778,28 @@ VkPipelineStageFlags2 pipelineStageFlagsToVkPipelineStageFlags2(lvk::PipelineSta
   if (stages & lvk::PipelineStageBits_AllCommands     ) flags |= VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
   // clang-format on
   return flags;
+}
+
+// every access type a buffer can have in `stages`; attachment stages never access buffers and contribute none
+VkAccessFlags2 getBufferAccessFlags(VkPipelineStageFlags2 stages) {
+  const VkPipelineStageFlags2 shaderStages = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_TESSELLATION_CONTROL_SHADER_BIT |
+                                             VK_PIPELINE_STAGE_2_TESSELLATION_EVALUATION_SHADER_BIT |
+                                             VK_PIPELINE_STAGE_2_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_2_PRE_RASTERIZATION_SHADERS_BIT |
+                                             VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT | VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT |
+                                             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT |
+                                             VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+  const VkPipelineStageFlags2 allStages = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
+
+  return ((stages & allStages) ? VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT : 0) |
+         ((stages & shaderStages) ? VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT : 0) |
+         ((stages & VK_PIPELINE_STAGE_2_TRANSFER_BIT) ? VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT : 0) |
+         ((stages & VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT) ? VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT : 0) |
+         ((stages & VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT) ? VK_ACCESS_2_INDEX_READ_BIT | VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT : 0) |
+         ((stages & VK_PIPELINE_STAGE_2_HOST_BIT) ? VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_HOST_WRITE_BIT : 0) |
+         ((stages & VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR)
+              ? VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                    VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR
+              : 0);
 }
 
 VkAccessFlags2 accessFlagsToVkAccessFlags2(lvk::AccessFlags access) {
@@ -877,7 +896,6 @@ VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormat2KHR
   };
 
   auto colorSpaceToVkSurfaceFormat = [](lvk::ColorSpace colorSpace, bool isBGR, bool hasSwapchainColorspaceExt) -> VkSurfaceFormatKHR {
-    // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
     switch (colorSpace) {
     case lvk::ColorSpace_SRGB_NONLINEAR:
       return VkSurfaceFormatKHR{isBGR ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
@@ -922,7 +940,6 @@ VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormat2KHR
 
 namespace lvk {
 
-// NOLINTNEXTLINE(facebook-hte-ShadowingClass)
 struct DeferredTask {
   DeferredTask(std::packaged_task<void()>&& task, SubmitHandle handle, SubmitHandle handleCompute)
   : task_(std::move(task))
@@ -995,7 +1012,7 @@ void lvk::VulkanBuffer::flushMappedMemory(const VulkanContext& ctx, VkDeviceSize
   }
 
   if (LVK_VULKAN_USE_VMA) {
-    vmaFlushAllocation(static_cast<VmaAllocator>(ctx.getVmaAllocator()), vmaAllocation_, offset, size);
+    vmaFlushAllocation((VmaAllocator)ctx.getVmaAllocator(), vmaAllocation_, offset, size);
   } else {
     const VkMappedMemoryRange range =
         getAlignedMemoryRange(vkMemory_, offset, size, vkMemorySize_, ctx.getVkPhysicalDeviceProperties().limits.nonCoherentAtomSize);
@@ -1032,7 +1049,7 @@ void lvk::VulkanBuffer::getBufferSubData(const VulkanContext& ctx, size_t offset
   }
 
   const uint8_t* src = static_cast<uint8_t*>(mappedPtr_) + offset;
-  std::memcpy(data, src, size);
+  memcpy(data, src, size);
 }
 
 void lvk::VulkanBuffer::bufferSubData(const VulkanContext& ctx, size_t offset, size_t size, const void* data) {
@@ -1046,9 +1063,9 @@ void lvk::VulkanBuffer::bufferSubData(const VulkanContext& ctx, size_t offset, s
   LVK_ASSERT(offset + size <= bufferSize_);
 
   if (data) {
-    std::memcpy(static_cast<uint8_t*>(mappedPtr_) + offset, data, size);
+    memcpy((uint8_t*)mappedPtr_ + offset, data, size);
   } else {
-    std::memset(static_cast<uint8_t*>(mappedPtr_) + offset, 0, size);
+    memset((uint8_t*)mappedPtr_ + offset, 0, size);
   }
 
   if (!isCoherentMemory_) {
@@ -1201,9 +1218,9 @@ void lvk::VulkanImage::generateMipmap(VkCommandBuffer commandBuffer) const {
   transitionLayout(commandBuffer, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkImageSubresourceRange{imageAspectFlags, 0, 1, 0, numLayers_});
 
   for (uint32_t layer = 0; layer < numLayers_; ++layer) {
-    int32_t mipWidth = static_cast<int32_t>(vkExtent_.width);
-    int32_t mipHeight = static_cast<int32_t>(vkExtent_.height);
-    int32_t mipDepth = static_cast<int32_t>(vkExtent_.depth); // 3D textures downsample depth too (1 for 2D/array/cube).
+    int32_t mipWidth = (int32_t)vkExtent_.width;
+    int32_t mipHeight = (int32_t)vkExtent_.height;
+    int32_t mipDepth = (int32_t)vkExtent_.depth; // 3D textures downsample depth too (1 for 2D/array/cube).
 
     for (uint32_t i = 1; i < numLevels_; ++i) {
       // 1: Transition the i-th level to VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL; it will be copied into from the (i-1)-th layer
@@ -1220,12 +1237,12 @@ void lvk::VulkanImage::generateMipmap(VkCommandBuffer commandBuffer) const {
       const int32_t nextLevelDepth = mipDepth > 1 ? mipDepth / 2 : 1; // 3D blit downsamples depth (1 for 2D).
 
       const VkOffset3D srcOffsets[2] = {
-          VkOffset3D{.x = 0, .y = 0, .z = 0},
-          VkOffset3D{.x = mipWidth, .y = mipHeight, .z = mipDepth},
+          VkOffset3D{0, 0, 0},
+          VkOffset3D{mipWidth, mipHeight, mipDepth},
       };
       const VkOffset3D dstOffsets[2] = {
-          VkOffset3D{.x = 0, .y = 0, .z = 0},
-          VkOffset3D{.x = nextLevelWidth, .y = nextLevelHeight, .z = nextLevelDepth},
+          VkOffset3D{0, 0, 0},
+          VkOffset3D{nextLevelWidth, nextLevelHeight, nextLevelDepth},
       };
 
       // 2: Blit the image from the prev mip-level (i-1) (VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) to the current mip-level (i)
@@ -1311,13 +1328,13 @@ VkImageView lvk::VulkanImage::getOrCreateVkImageViewForFramebuffer(VulkanContext
   }
 
   char debugNameImageView[320] = {0};
-  (void)std::snprintf(debugNameImageView,
-                      sizeof(debugNameImageView) - 1,
-                      "Image View: '%s' imageViewForFramebuffer[%u][%u][%u]",
-                      debugName_,
-                      level,
-                      layer,
-                      viewMask);
+  (void)snprintf(debugNameImageView,
+                 sizeof(debugNameImageView) - 1,
+                 "Image View: '%s' imageViewForFramebuffer[%u][%u][%u]",
+                 debugName_,
+                 level,
+                 layer,
+                 viewMask);
 
   const uint32_t numViews = viewMask ?
 #if defined(_MSC_VER)
@@ -1541,12 +1558,12 @@ lvk::VulkanSwapchain::VulkanSwapchain(VulkanContext& ctx, uint32_t width, uint32
 
     if (!ctx_.has_KHR_swapchain_maintenance1_) {
       char debugNameFence[256] = {0};
-      (void)std::snprintf(debugNameFence, sizeof(debugNameFence) - 1, "Fence: swapchain %u", i);
+      (void)snprintf(debugNameFence, sizeof(debugNameFence) - 1, "Fence: swapchain %u", i);
       acquireFence_[i] = lvk::createFence(device_, debugNameFence, true);
     }
 
-    (void)std::snprintf(debugNameImage, sizeof(debugNameImage) - 1, "Image: swapchain %u", i);
-    (void)std::snprintf(debugNameImageView, sizeof(debugNameImageView) - 1, "Image View: swapchain %u", i);
+    (void)snprintf(debugNameImage, sizeof(debugNameImage) - 1, "Image: swapchain %u", i);
+    (void)snprintf(debugNameImageView, sizeof(debugNameImageView) - 1, "Image View: swapchain %u", i);
     VulkanImage image = {
         .vkImage_ = swapchainImages[i],
         .vkUsageFlags_ = usageFlags,
@@ -1764,7 +1781,7 @@ lvk::VulkanImmediateCommands::VulkanImmediateCommands(VkDevice device,
   VK_ASSERT(vkCreateCommandPool(device, &ci, nullptr, &commandPool_));
 
   char objectName[256] = {0};
-  (void)std::snprintf(objectName, sizeof(objectName) - 1, "Command Pool: %s", debugName_);
+  (void)snprintf(objectName, sizeof(objectName) - 1, "Command Pool: %s", debugName_);
   VK_ASSERT(lvk::setDebugObjectName(device, VK_OBJECT_TYPE_COMMAND_POOL, (uint64_t)commandPool_, objectName));
 
   const VkCommandBufferAllocateInfo ai = {
@@ -1776,14 +1793,14 @@ lvk::VulkanImmediateCommands::VulkanImmediateCommands(VkDevice device,
 
   for (uint32_t i = 0; i != kMaxCommandBuffers; i++) {
     CommandBufferWrapper& buf = buffers_[i];
-    (void)std::snprintf(objectName, sizeof(objectName) - 1, "Semaphore: cmdbuf %u (%s)", i, debugName_);
+    (void)snprintf(objectName, sizeof(objectName) - 1, "Semaphore: cmdbuf %u (%s)", i, debugName_);
     buf.semaphore_ = lvk::createSemaphore(device, objectName);
     VK_ASSERT(vkAllocateCommandBuffers(device, &ai, &buf.cmdBufAllocated_));
-    (void)std::snprintf(objectName, sizeof(objectName) - 1, "Command Buffer: %u (%s)", i, debugName_);
+    (void)snprintf(objectName, sizeof(objectName) - 1, "Command Buffer: %u (%s)", i, debugName_);
     VK_ASSERT(lvk::setDebugObjectName(device, VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)buf.cmdBufAllocated_, objectName));
   }
 
-  (void)std::snprintf(objectName, sizeof(objectName) - 1, "Semaphore: timeline (%s)", debugName_);
+  (void)snprintf(objectName, sizeof(objectName) - 1, "Semaphore: timeline (%s)", debugName_);
   submitTimelineSemaphore_ = lvk::createSemaphoreTimeline(device, 0, objectName);
 }
 
@@ -1951,7 +1968,7 @@ lvk::SubmitHandle lvk::VulkanImmediateCommands::submit(const CommandBufferWrappe
   VK_ASSERT(vkEndCommandBuffer(wrapper.cmdBuf_));
 
   // waits: swapchain-acquire + intra-queue chain + an optional cross-queue timeline wait (e.g. Dependencies::waitCompute)
-  VkSemaphoreSubmitInfo waitSemaphores[3] = {};
+  VkSemaphoreSubmitInfo waitSemaphores[3];
   uint32_t numWaitSemaphores = 0;
   if (waitSemaphore_.semaphore) {
     waitSemaphores[numWaitSemaphores++] = waitSemaphore_;
@@ -2036,20 +2053,20 @@ lvk::SubmitHandle lvk::VulkanImmediateCommands::submit(const CommandBufferWrappe
       }
       LLOGW("VkDeviceFaultVendorBinaryHeaderVersionOne:");
       LLOGW("   headerSize        : %u\n", header->headerSize);
-      LLOGW("   headerVersion     : %u\n", static_cast<uint32_t>(header->headerVersion));
+      LLOGW("   headerVersion     : %u\n", (uint32_t)header->headerVersion);
       LLOGW("   vendorID          : %u\n", header->vendorID);
       LLOGW("   deviceID          : %u\n", header->deviceID);
       LLOGW("   driverVersion     : %u\n", header->driverVersion);
       LLOGW("   pipelineCacheUUID : %s\n", uuid);
       if (header->applicationNameOffset && header->applicationNameOffset < binarySize) {
-        LLOGW("   applicationName   : %s\n", static_cast<const char*>(info.pVendorBinaryData) + header->applicationNameOffset);
+        LLOGW("   applicationName   : %s\n", (const char*)info.pVendorBinaryData + header->applicationNameOffset);
       }
       LLOGW("   applicationVersion: %i.%i.%i\n",
             VK_API_VERSION_MAJOR(header->applicationVersion),
             VK_API_VERSION_MINOR(header->applicationVersion),
             VK_API_VERSION_PATCH(header->applicationVersion));
       if (header->engineNameOffset && header->engineNameOffset < binarySize) {
-        LLOGW("   engineName        : %s\n", static_cast<const char*>(info.pVendorBinaryData) + header->engineNameOffset);
+        LLOGW("   engineName        : %s\n", (const char*)info.pVendorBinaryData + header->engineNameOffset);
       }
       LLOGW("   engineVersion     : %i.%i.%i\n",
             VK_API_VERSION_MAJOR(header->engineVersion),
@@ -2356,11 +2373,11 @@ void lvk::CommandBuffer::addCrossQueueDependencies(const Dependencies& deps) {
   }
 
   // validate before any early-out so a foreign handle is caught on either queue, even though same-queue deps are ignored below
-  for ([[maybe_unused]] const SubmitHandle dep : deps.waitCompute) {
+  for (SubmitHandle dep : deps.waitCompute) {
     LVK_ASSERT_MSG(dep.empty() || dep.queueFamilyIndex_ == ctx_->deviceQueues_.computeQueueFamilyIndex,
                    "Dependencies::waitCompute expects SubmitHandles produced by acquireCommandBuffer(dedicatedCompute = true)");
   }
-  for ([[maybe_unused]] const SubmitHandle dep : deps.waitGraphics) {
+  for (SubmitHandle dep : deps.waitGraphics) {
     LVK_ASSERT_MSG(dep.empty() || dep.queueFamilyIndex_ == ctx_->deviceQueues_.graphicsQueueFamilyIndex,
                    "Dependencies::waitGraphics expects SubmitHandles produced by acquireCommandBuffer(dedicatedCompute = false)");
   }
@@ -2399,7 +2416,7 @@ void lvk::CommandBuffer::cmdBarrier(const Barrier& barrier) {
 
   LVK_ASSERT_MSG(!isRendering_, "cmdBarrier() must be called outside cmdBeginRendering()/cmdEndRendering()");
 
-  [[maybe_unused]] const PipelineStageFlags allStages = barrier.srcStages | barrier.dstStages;
+  const PipelineStageFlags allStages = barrier.srcStages | barrier.dstStages;
 
   LVK_ASSERT_MSG(!(allStages & (lvk::PipelineStageBits_RayTracing | lvk::PipelineStageBits_AccelStructBuild)) ||
                      ctx_->has_KHR_acceleration_structure_,
@@ -2606,10 +2623,8 @@ void lvk::CommandBuffer::cmdDispatch(const Dimensions& groupCount, const Depende
     [[maybe_unused]] const lvk::VulkanBuffer* buf = ctx_->buffersPool_.get(deps.buffers[i]);
     LVK_ASSERT_MSG(buf->vkUsageFlags_ & VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                    "Did you forget to specify BufferUsageBits_Storage on your buffer?");
-    bufferBarrier(deps.buffers[i],
-                  VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
-                      VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                  VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
+    bufferBarrier(
+        deps.buffers[i], pipelineStageFlagsToVkPipelineStageFlags2(deps.buffersSrcStages), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
   }
   tensorBarriers(deps.tensors,
                  VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
@@ -2633,10 +2648,8 @@ void lvk::CommandBuffer::cmdDispatchIndirect(BufferHandle indirectBuffer, size_t
     [[maybe_unused]] const lvk::VulkanBuffer* buf = ctx_->buffersPool_.get(deps.buffers[i]);
     LVK_ASSERT_MSG(buf->vkUsageFlags_ & VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                    "Did you forget to specify BufferUsageBits_Storage on your buffer?");
-    bufferBarrier(deps.buffers[i],
-                  VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
-                      VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                  VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
+    bufferBarrier(
+        deps.buffers[i], pipelineStageFlagsToVkPipelineStageFlags2(deps.buffersSrcStages), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
   }
   tensorBarriers(deps.tensors,
                  VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
@@ -2652,7 +2665,17 @@ void lvk::CommandBuffer::cmdDispatchIndirect(BufferHandle indirectBuffer, size_t
   bufferBarrier(
       indirectBuffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT);
 
-  vkCmdDispatchIndirect(wrapper_->cmdBuf_, indBuf->vkBuffer_, indirectBufferOffset);
+  if (ctx_->has_KHR_device_address_commands_) {
+    LVK_ASSERT(indBuf->vkDeviceAddress_);
+    const VkDispatchIndirect2InfoKHR info = {
+        .sType = VK_STRUCTURE_TYPE_DISPATCH_INDIRECT_2_INFO_KHR,
+        .addressRange = {.address = indBuf->vkDeviceAddress_ + indirectBufferOffset, .size = sizeof(VkDispatchIndirectCommand)},
+        .addressFlags = indBuf->getVkAddressCommandFlags(),
+    };
+    vkCmdDispatchIndirect2KHR(wrapper_->cmdBuf_, &info);
+  } else {
+    vkCmdDispatchIndirect(wrapper_->cmdBuf_, indBuf->vkBuffer_, indirectBufferOffset);
+  }
 }
 
 void lvk::CommandBuffer::cmdPushDebugGroupLabel(const char* label, uint32_t colorRGBA) const {
@@ -2665,10 +2688,10 @@ void lvk::CommandBuffer::cmdPushDebugGroupLabel(const char* label, uint32_t colo
       .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
       .pNext = nullptr,
       .pLabelName = label,
-      .color = {static_cast<float>((colorRGBA >> 0) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 8) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 16) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 24) & 0xff) / 255.0f},
+      .color = {float((colorRGBA >> 0) & 0xff) / 255.0f,
+                float((colorRGBA >> 8) & 0xff) / 255.0f,
+                float((colorRGBA >> 16) & 0xff) / 255.0f,
+                float((colorRGBA >> 24) & 0xff) / 255.0f},
   };
   vkCmdBeginDebugUtilsLabelEXT(wrapper_->cmdBuf_, &utilsLabel);
 }
@@ -2683,10 +2706,10 @@ void lvk::CommandBuffer::cmdInsertDebugEventLabel(const char* label, uint32_t co
       .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
       .pNext = nullptr,
       .pLabelName = label,
-      .color = {static_cast<float>((colorRGBA >> 0) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 8) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 16) & 0xff) / 255.0f,
-                static_cast<float>((colorRGBA >> 24) & 0xff) / 255.0f},
+      .color = {float((colorRGBA >> 0) & 0xff) / 255.0f,
+                float((colorRGBA >> 8) & 0xff) / 255.0f,
+                float((colorRGBA >> 16) & 0xff) / 255.0f,
+                float((colorRGBA >> 24) & 0xff) / 255.0f},
   };
   vkCmdInsertDebugUtilsLabelEXT(wrapper_->cmdBuf_, &utilsLabel);
 }
@@ -2713,43 +2736,18 @@ void lvk::CommandBuffer::bufferBarrier(BufferHandle handle,
   srcStage = stripGraphicsStages(srcStage, computeOnlyQueue);
   dstStage = stripGraphicsStages(dstStage, computeOnlyQueue);
 
-  VkBufferMemoryBarrier2 barrier = {
+  const VkBufferMemoryBarrier2 barrier = {
       .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
       .srcStageMask = srcStage,
-      .srcAccessMask = 0,
+      .srcAccessMask = getBufferAccessFlags(srcStage),
       .dstStageMask = dstStage,
-      .dstAccessMask = 0,
+      .dstAccessMask = getBufferAccessFlags(dstStage),
       .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .buffer = buf->vkBuffer_,
       .offset = offset,
       .size = size,
   };
-
-  // VK_ACCESS_2_SHADER_*_BIT is only valid for shader stages
-  // TRANSFER, DRAW_INDIRECT and VERTEX_INPUT have their own access flags and must not pull in shader access
-  const VkPipelineStageFlags2 nonShaderStages =
-      VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
-
-  if (srcStage & VK_PIPELINE_STAGE_2_TRANSFER_BIT) {
-    barrier.srcAccessMask |= VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
-  }
-  if (srcStage & ~nonShaderStages) {
-    barrier.srcAccessMask |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-  }
-
-  if (dstStage & VK_PIPELINE_STAGE_2_TRANSFER_BIT) {
-    barrier.dstAccessMask |= VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
-  }
-  if (dstStage & ~nonShaderStages) {
-    barrier.dstAccessMask |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-  }
-  if (dstStage & VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT) {
-    barrier.dstAccessMask |= VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
-  }
-  if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_INDEX_BUFFER_BIT) {
-    barrier.dstAccessMask |= VK_ACCESS_2_INDEX_READ_BIT;
-  }
 
   const VkDependencyInfo depInfo = {
       .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
@@ -2786,7 +2784,7 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
     if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) {
       dstStageFlags |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
     }
-    bufferBarrier(deps.buffers[i], VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, dstStageFlags);
+    bufferBarrier(deps.buffers[i], pipelineStageFlagsToVkPipelineStageFlags2(deps.buffersSrcStages), dstStageFlags);
   }
   tensorBarriers(deps.tensors,
                  VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
@@ -2900,7 +2898,7 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
         .loadOp = loadOpToVkAttachmentLoadOp(descColor.loadOp),
         .storeOp = storeOpToVkAttachmentStoreOp(descColor.storeOp),
     };
-    std::memcpy(&colorAttachments[i].clearValue.color, &descColor.clearColor, sizeof(descColor.clearColor));
+    memcpy(&colorAttachments[i].clearValue.color, &descColor.clearColor, sizeof(descColor.clearColor));
     // handle MSAA
     if (attachment.resolveTexture) {
       LVK_ASSERT(colorSamples > 1);
@@ -2962,7 +2960,7 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
 
   const uint32_t width = fbWidth ? std::max(fbWidth >> mipLevel, 1u) : std::max(renderPass.attachmentlessWidth, 1u);
   const uint32_t height = fbHeight ? std::max(fbHeight >> mipLevel, 1u) : std::max(renderPass.attachmentlessHeight, 1u);
-  const lvk::Viewport viewport = {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, +1.0f};
+  const lvk::Viewport viewport = {0.0f, 0.0f, (float)width, (float)height, 0.0f, +1.0f};
   const lvk::ScissorRect scissor = {0, 0, width, height};
 
   VkRenderingAttachmentInfo stencilAttachment = depthAttachment;
@@ -3004,8 +3002,8 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
       return VkRenderingFragmentShadingRateAttachmentInfoKHR{};
 
     const Dimensions& texelSize = fb.shadingRateAttachmentTexelSize;
-    [[maybe_unused]] const Dimensions minTexelSize = ctx_->getShadingRateAttachmentMinTexelSize();
-    [[maybe_unused]] const Dimensions maxTexelSize = ctx_->getShadingRateAttachmentMaxTexelSize();
+    const Dimensions minTexelSize = ctx_->getShadingRateAttachmentMinTexelSize();
+    const Dimensions maxTexelSize = ctx_->getShadingRateAttachmentMaxTexelSize();
     LVK_ASSERT_MSG(texelSize.width >= minTexelSize.width && texelSize.width <= maxTexelSize.width &&
                        texelSize.height >= minTexelSize.height && texelSize.height <= maxTexelSize.height,
                    "Framebuffer::shadingRateAttachmentTexelSize is outside min/maxFragmentShadingRateAttachmentTexelSize");
@@ -3027,8 +3025,7 @@ void lvk::CommandBuffer::cmdBeginRendering(const lvk::RenderPass& renderPass, co
       .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
       .pNext = fb.fragmentDensityMap ? (const void*)&fragmentDensityMapInfo : (fb.shadingRateAttachment ? &shadingRateInfo : nullptr),
       .flags = 0,
-      .renderArea = {.offset = {.x = static_cast<int32_t>(scissor.x), .y = static_cast<int32_t>(scissor.y)},
-                     .extent = {.width = scissor.width, .height = scissor.height}},
+      .renderArea = {VkOffset2D{(int32_t)scissor.x, (int32_t)scissor.y}, VkExtent2D{scissor.width, scissor.height}},
       .layerCount = renderPass.layerCount,
       .viewMask = renderPass.viewMask,
       .colorAttachmentCount = numFbColorAttachments,
@@ -3092,7 +3089,7 @@ void lvk::CommandBuffer::cmdBindViewport(const Viewport& viewport) {
   // https://www.saschawillems.de/blog/2019/03/29/flipping-the-vulkan-viewport/
   const VkViewport vp = {
       .x = viewport.x, // float x;
-      .y = viewport.height - viewport.y, // float y;
+      .y = viewport.y + viewport.height, // float y; the bottom edge of the rect, correct for any viewport.y
       .width = viewport.width, // float width;
       .height = -viewport.height, // float height;
       .minDepth = viewport.minDepth, // float minDepth;
@@ -3103,8 +3100,8 @@ void lvk::CommandBuffer::cmdBindViewport(const Viewport& viewport) {
 
 void lvk::CommandBuffer::cmdBindScissorRect(const ScissorRect& rect) {
   const VkRect2D scissor = {
-      .offset = {.x = static_cast<int32_t>(rect.x), .y = static_cast<int32_t>(rect.y)},
-      .extent = {.width = rect.width, .height = rect.height},
+      VkOffset2D{(int32_t)rect.x, (int32_t)rect.y},
+      VkExtent2D{rect.width, rect.height},
   };
   vkCmdSetScissor(wrapper_->cmdBuf_, 0, 1, &scissor);
 }
@@ -3268,7 +3265,7 @@ void lvk::CommandBuffer::cmdPushConstants(const void* data, size_t size, size_t 
   VkShaderStageFlags shaderStageFlags = stateGraphics ? stateGraphics->shaderStageFlags_
                                                       : (stateCompute ? VK_SHADER_STAGE_COMPUTE_BIT : stateRayTracing->shaderStageFlags_);
 
-  vkCmdPushConstants(wrapper_->cmdBuf_, layout, shaderStageFlags, static_cast<uint32_t>(offset), static_cast<uint32_t>(size), data);
+  vkCmdPushConstants(wrapper_->cmdBuf_, layout, shaderStageFlags, (uint32_t)offset, (uint32_t)size, data);
 }
 
 void lvk::CommandBuffer::cmdFillBuffer(BufferHandle buffer, size_t bufferOffset, size_t size, uint32_t data) {
@@ -3298,7 +3295,7 @@ void lvk::CommandBuffer::cmdFillBuffer(BufferHandle buffer, size_t bufferOffset,
   if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) {
     dstStage |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
   }
-  if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) {
+  if (buf->vkUsageFlags_ & (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)) {
     dstStage |= VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
   }
 
@@ -3325,29 +3322,46 @@ void lvk::CommandBuffer::cmdCopyBuffer(BufferHandle srcBuffer, BufferHandle dstB
   bufferBarrier(srcBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT);
   bufferBarrier(dstBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT);
 
-  const VkBufferCopy2 copyRegion = {
-      .sType = VK_STRUCTURE_TYPE_BUFFER_COPY_2,
-      .srcOffset = srcOffset,
-      .dstOffset = dstOffset,
-      .size = size,
-  };
+  const bool hasDeviceAddresses = srcBuf->vkDeviceAddress_ && dstBuf->vkDeviceAddress_;
 
-  const VkCopyBufferInfo2 copyInfo = {
-      .sType = VK_STRUCTURE_TYPE_COPY_BUFFER_INFO_2,
-      .srcBuffer = srcBuf->vkBuffer_,
-      .dstBuffer = dstBuf->vkBuffer_,
-      .regionCount = 1,
-      .pRegions = &copyRegion,
-  };
-
-  vkCmdCopyBuffer2(wrapper_->cmdBuf_, &copyInfo);
+  if (ctx_->has_KHR_device_address_commands_ && hasDeviceAddresses) {
+    // vkCmdCopyBuffer2() is a legacy command when VK_KHR_device_address_commands is enabled
+    const VkDeviceMemoryCopyKHR memoryCopy = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_MEMORY_COPY_KHR,
+        .srcRange = {.address = srcBuf->vkDeviceAddress_ + srcOffset, .size = size},
+        .srcFlags = srcBuf->getVkAddressCommandFlags(),
+        .dstRange = {.address = dstBuf->vkDeviceAddress_ + dstOffset, .size = size},
+        .dstFlags = dstBuf->getVkAddressCommandFlags(),
+    };
+    const VkCopyDeviceMemoryInfoKHR copyInfo = {
+        .sType = VK_STRUCTURE_TYPE_COPY_DEVICE_MEMORY_INFO_KHR,
+        .regionCount = 1,
+        .pRegions = &memoryCopy,
+    };
+    vkCmdCopyMemoryKHR(wrapper_->cmdBuf_, &copyInfo);
+  } else {
+    const VkBufferCopy2 copyRegion = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_COPY_2,
+        .srcOffset = srcOffset,
+        .dstOffset = dstOffset,
+        .size = size,
+    };
+    const VkCopyBufferInfo2 copyInfo = {
+        .sType = VK_STRUCTURE_TYPE_COPY_BUFFER_INFO_2,
+        .srcBuffer = srcBuf->vkBuffer_,
+        .dstBuffer = dstBuf->vkBuffer_,
+        .regionCount = 1,
+        .pRegions = &copyRegion,
+    };
+    vkCmdCopyBuffer2(wrapper_->cmdBuf_, &copyInfo);
+  }
 
   VkPipelineStageFlags2 srcStage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
 
   if (srcBuf->vkUsageFlags_ & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) {
     srcStage |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
   }
-  if (srcBuf->vkUsageFlags_ & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) {
+  if (srcBuf->vkUsageFlags_ & (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)) {
     srcStage |= VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
   }
 
@@ -3356,7 +3370,7 @@ void lvk::CommandBuffer::cmdCopyBuffer(BufferHandle srcBuffer, BufferHandle dstB
   if (dstBuf->vkUsageFlags_ & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) {
     dstStage |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
   }
-  if (dstBuf->vkUsageFlags_ & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) {
+  if (dstBuf->vkUsageFlags_ & (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)) {
     dstStage |= VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
   }
 
@@ -3389,7 +3403,7 @@ void lvk::CommandBuffer::cmdUpdateBuffer(BufferHandle buffer, size_t bufferOffse
   if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) {
     dstStage |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
   }
-  if (buf->vkUsageFlags_ & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) {
+  if (buf->vkUsageFlags_ & (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)) {
     dstStage |= VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
   }
 
@@ -3419,7 +3433,7 @@ void lvk::CommandBuffer::cmdDrawIndexed(uint32_t indexCount,
     return;
   }
 
-  LVK_ASSERT(!ctx_->awaitingCreation_);
+  LVK_ASSERT(ctx_->awaitingCreation_ == false);
 
   vkCmdDrawIndexed(wrapper_->cmdBuf_, indexCount, instanceCount, firstIndex, vertexOffset, baseInstance);
 }
@@ -3432,8 +3446,22 @@ void lvk::CommandBuffer::cmdDrawIndirect(BufferHandle indirectBuffer, size_t ind
 
   LVK_ASSERT(bufIndirect);
 
-  vkCmdDrawIndirect(
-      wrapper_->cmdBuf_, bufIndirect->vkBuffer_, indirectBufferOffset, drawCount, stride ? stride : sizeof(VkDrawIndirectCommand));
+  stride = stride ? stride : sizeof(VkDrawIndirectCommand);
+
+  if (ctx_->has_KHR_device_address_commands_) {
+    LVK_ASSERT(bufIndirect->vkDeviceAddress_);
+    const VkDrawIndirect2InfoKHR info = {
+        .sType = VK_STRUCTURE_TYPE_DRAW_INDIRECT_2_INFO_KHR,
+        .addressRange = {.address = bufIndirect->vkDeviceAddress_ + indirectBufferOffset,
+                         .size = bufIndirect->bufferSize_ - indirectBufferOffset,
+                         .stride = stride},
+        .addressFlags = bufIndirect->getVkAddressCommandFlags(),
+        .drawCount = drawCount,
+    };
+    vkCmdDrawIndirect2KHR(wrapper_->cmdBuf_, &info);
+  } else {
+    vkCmdDrawIndirect(wrapper_->cmdBuf_, bufIndirect->vkBuffer_, indirectBufferOffset, drawCount, stride);
+  }
 }
 
 void lvk::CommandBuffer::cmdDrawIndexedIndirect(BufferHandle indirectBuffer,
@@ -3447,8 +3475,22 @@ void lvk::CommandBuffer::cmdDrawIndexedIndirect(BufferHandle indirectBuffer,
 
   LVK_ASSERT(bufIndirect);
 
-  vkCmdDrawIndexedIndirect(
-      wrapper_->cmdBuf_, bufIndirect->vkBuffer_, indirectBufferOffset, drawCount, stride ? stride : sizeof(VkDrawIndexedIndirectCommand));
+  stride = stride ? stride : sizeof(VkDrawIndexedIndirectCommand);
+
+  if (ctx_->has_KHR_device_address_commands_) {
+    LVK_ASSERT(bufIndirect->vkDeviceAddress_);
+    const VkDrawIndirect2InfoKHR info = {
+        .sType = VK_STRUCTURE_TYPE_DRAW_INDIRECT_2_INFO_KHR,
+        .addressRange = {.address = bufIndirect->vkDeviceAddress_ + indirectBufferOffset,
+                         .size = bufIndirect->bufferSize_ - indirectBufferOffset,
+                         .stride = stride},
+        .addressFlags = bufIndirect->getVkAddressCommandFlags(),
+        .drawCount = drawCount,
+    };
+    vkCmdDrawIndexedIndirect2KHR(wrapper_->cmdBuf_, &info);
+  } else {
+    vkCmdDrawIndexedIndirect(wrapper_->cmdBuf_, bufIndirect->vkBuffer_, indirectBufferOffset, drawCount, stride);
+  }
 }
 
 void lvk::CommandBuffer::cmdDrawIndexedIndirectCount(BufferHandle indirectBuffer,
@@ -3466,13 +3508,26 @@ void lvk::CommandBuffer::cmdDrawIndexedIndirectCount(BufferHandle indirectBuffer
   LVK_ASSERT(bufIndirect);
   LVK_ASSERT(bufCount);
 
-  vkCmdDrawIndexedIndirectCount(wrapper_->cmdBuf_,
-                                bufIndirect->vkBuffer_,
-                                indirectBufferOffset,
-                                bufCount->vkBuffer_,
-                                countBufferOffset,
-                                maxDrawCount,
-                                stride ? stride : sizeof(VkDrawIndexedIndirectCommand));
+  stride = stride ? stride : sizeof(VkDrawIndexedIndirectCommand);
+
+  if (ctx_->has_KHR_device_address_commands_) {
+    LVK_ASSERT(bufIndirect->vkDeviceAddress_);
+    LVK_ASSERT(bufCount->vkDeviceAddress_);
+    const VkDrawIndirectCount2InfoKHR info = {
+        .sType = VK_STRUCTURE_TYPE_DRAW_INDIRECT_COUNT_2_INFO_KHR,
+        .addressRange = {.address = bufIndirect->vkDeviceAddress_ + indirectBufferOffset,
+                         .size = bufIndirect->bufferSize_ - indirectBufferOffset,
+                         .stride = stride},
+        .addressFlags = bufIndirect->getVkAddressCommandFlags(),
+        .countAddressRange = {.address = bufCount->vkDeviceAddress_ + countBufferOffset, .size = sizeof(uint32_t)},
+        .countAddressFlags = bufCount->getVkAddressCommandFlags(),
+        .maxDrawCount = maxDrawCount,
+    };
+    vkCmdDrawIndexedIndirectCount2KHR(wrapper_->cmdBuf_, &info);
+  } else {
+    vkCmdDrawIndexedIndirectCount(
+        wrapper_->cmdBuf_, bufIndirect->vkBuffer_, indirectBufferOffset, bufCount->vkBuffer_, countBufferOffset, maxDrawCount, stride);
+  }
 }
 
 void lvk::CommandBuffer::cmdDrawMeshTasks(const Dimensions& threadgroupCount) {
@@ -3547,9 +3602,8 @@ void lvk::CommandBuffer::cmdTraceRays(uint32_t width, uint32_t height, uint32_t 
   cmdTransitionToGeneral(deps.storageImages, Stage_RayGen);
 
   for (size_t i = 0; i != deps.buffers.size(); i++) {
-    bufferBarrier(deps.buffers[i],
-                  VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                  VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR);
+    bufferBarrier(
+        deps.buffers[i], pipelineStageFlagsToVkPipelineStageFlags2(deps.buffersSrcStages), VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR);
   }
   tensorBarriers(deps.tensors,
                  VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM,
@@ -3748,14 +3802,14 @@ void lvk::CommandBuffer::cmdCopyImage(TextureHandle src,
       .sType = VK_STRUCTURE_TYPE_IMAGE_BLIT_2,
       .srcSubresource = regionCopy.srcSubresource,
       .srcOffsets = {{},
-                     {.x = static_cast<int32_t>(srcOffset.x + imgSrc->vkExtent_.width),
-                      .y = static_cast<int32_t>(srcOffset.y + imgSrc->vkExtent_.height),
-                      .z = static_cast<int32_t>(srcOffset.z + imgSrc->vkExtent_.depth)}},
+                     {.x = int32_t(srcOffset.x + imgSrc->vkExtent_.width),
+                      .y = int32_t(srcOffset.y + imgSrc->vkExtent_.height),
+                      .z = int32_t(srcOffset.z + imgSrc->vkExtent_.depth)}},
       .dstSubresource = regionCopy.dstSubresource,
       .dstOffsets = {{},
-                     {.x = static_cast<int32_t>(dstOffset.x + imgDst->vkExtent_.width),
-                      .y = static_cast<int32_t>(dstOffset.y + imgDst->vkExtent_.height),
-                      .z = static_cast<int32_t>(dstOffset.z + imgDst->vkExtent_.depth)}},
+                     {.x = int32_t(dstOffset.x + imgDst->vkExtent_.width),
+                      .y = int32_t(dstOffset.y + imgDst->vkExtent_.height),
+                      .z = int32_t(dstOffset.z + imgDst->vkExtent_.depth)}},
   };
 
   const bool isCompatible = getBytesPerPixel(imgSrc->vkImageFormat_) == getBytesPerPixel(imgDst->vkImageFormat_);
@@ -4048,6 +4102,8 @@ void lvk::VulkanStagingDevice::bufferSubData(VulkanBuffer& buffer, size_t dstOff
 
   // capture the destination handle: an oversized upload grows the staging buffer below (prevent dangling buffer references)
   const VkBuffer dstVkBuffer = buffer.vkBuffer_;
+  const VkDeviceAddress dstVkDeviceAddress = buffer.vkDeviceAddress_;
+  const VkAddressCommandFlagsKHR dstVkAddressFlags = buffer.getVkAddressCommandFlags();
 
   const size_t origDstOffset = dstOffset;
   const size_t origSize = size;
@@ -4067,14 +4123,30 @@ void lvk::VulkanStagingDevice::bufferSubData(VulkanBuffer& buffer, size_t dstOff
     stagingBuffer->bufferSubData(ctx_, desc.offset_, chunkSize, data);
 
     // do the transfer
-    const VkBufferCopy copy = {
-        .srcOffset = desc.offset_,
-        .dstOffset = dstOffset,
-        .size = chunkSize,
-    };
-
     const lvk::VulkanImmediateCommands::CommandBufferWrapper& wrapper = ctx_.immediate_->acquire();
-    vkCmdCopyBuffer(wrapper.cmdBuf_, stagingBuffer->vkBuffer_, dstVkBuffer, 1, &copy);
+    if (ctx_.has_KHR_device_address_commands_ && stagingBuffer->vkDeviceAddress_ && dstVkDeviceAddress) {
+      // vkCmdCopyBuffer() is a legacy command when VK_KHR_device_address_commands is enabled
+      const VkDeviceMemoryCopyKHR memoryCopy = {
+          .sType = VK_STRUCTURE_TYPE_DEVICE_MEMORY_COPY_KHR,
+          .srcRange = {.address = stagingBuffer->vkDeviceAddress_ + desc.offset_, .size = chunkSize},
+          .srcFlags = stagingBuffer->getVkAddressCommandFlags(),
+          .dstRange = {.address = dstVkDeviceAddress + dstOffset, .size = chunkSize},
+          .dstFlags = dstVkAddressFlags,
+      };
+      const VkCopyDeviceMemoryInfoKHR copyInfo = {
+          .sType = VK_STRUCTURE_TYPE_COPY_DEVICE_MEMORY_INFO_KHR,
+          .regionCount = 1,
+          .pRegions = &memoryCopy,
+      };
+      vkCmdCopyMemoryKHR(wrapper.cmdBuf_, &copyInfo);
+    } else {
+      const VkBufferCopy copy = {
+          .srcOffset = desc.offset_,
+          .dstOffset = dstOffset,
+          .size = chunkSize,
+      };
+      vkCmdCopyBuffer(wrapper.cmdBuf_, stagingBuffer->vkBuffer_, dstVkBuffer, 1, &copy);
+    }
     // one barrier covering the full destination range
     if (isLast) {
       const VkBufferMemoryBarrier2 barrier = {
@@ -4100,7 +4172,7 @@ void lvk::VulkanStagingDevice::bufferSubData(VulkanBuffer& buffer, size_t dstOff
     insertRegion(desc);
 
     size -= chunkSize;
-    data = static_cast<const uint8_t*>(data) + chunkSize;
+    data = (uint8_t*)data + chunkSize;
     dstOffset += chunkSize;
   }
 }
@@ -4152,7 +4224,7 @@ void lvk::VulkanStagingDevice::imageData2D(VulkanImage& image,
   const bool hasHostTransfer = image.vkUsageFlags_ & VK_IMAGE_USAGE_HOST_TRANSFER_BIT;
   if (isFirstUpload && isSingleAspect && isSinglePlane && hasHostTransfer) {
     std::vector<VkMemoryToImageCopy> regions;
-    regions.reserve(static_cast<size_t>(numMipLevels) * numLayers);
+    regions.reserve((size_t)numMipLevels * numLayers);
 
     // `data` is laid out mip-major, layer-minor (same accounting as `storageSize` below)
     uint64_t srcOffset = 0;
@@ -4194,7 +4266,7 @@ void lvk::VulkanStagingDevice::imageData2D(VulkanImage& image,
         .sType = VK_STRUCTURE_TYPE_COPY_MEMORY_TO_IMAGE_INFO,
         .dstImage = image.vkImage_,
         .dstImageLayout = layoutAfterUpload,
-        .regionCount = static_cast<uint32_t>(regions.size()),
+        .regionCount = (uint32_t)regions.size(),
         .pRegions = regions.data(),
     };
     VK_ASSERT(vkCopyMemoryToImage(ctx_.vkDevice_, &copyInfo));
@@ -4211,7 +4283,7 @@ void lvk::VulkanStagingDevice::imageData2D(VulkanImage& image,
     layerStorageSize += mipSize;
   }
 
-  const uint64_t storageSize = static_cast<uint64_t>(layerStorageSize) * numLayers;
+  const uint64_t storageSize = (uint64_t)layerStorageSize * numLayers;
 
   ensureStagingBufferSize(storageSize);
 
@@ -4367,13 +4439,13 @@ void lvk::VulkanStagingDevice::imageData3D(VulkanImage& image,
   const VkImageLayout layoutAfterUpload = (image.vkUsageFlags_ & VK_IMAGE_USAGE_SAMPLED_BIT) ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                                                                                              : VK_IMAGE_LAYOUT_GENERAL;
 
-  const uint64_t sliceBytes64 = static_cast<uint64_t>(extent.width) * extent.height * getBytesPerPixel(format);
+  const uint64_t sliceBytes64 = (uint64_t)extent.width * extent.height * getBytesPerPixel(format);
   LVK_ASSERT_MSG(sliceBytes64 <= UINT32_MAX, "Single depth slice exceeds 4 GB");
-  const uint32_t sliceBytes = static_cast<uint32_t>(sliceBytes64);
+  const uint32_t sliceBytes = (uint32_t)sliceBytes64;
 
-  const uint32_t maxSlicesPerBatch = std::max(1u, static_cast<uint32_t>(ctx_.config_.maxStagingBufferSize / sliceBytes));
+  const uint32_t maxSlicesPerBatch = std::max(1u, (uint32_t)(ctx_.config_.maxStagingBufferSize / sliceBytes));
 
-  ensureStagingBufferSize(static_cast<VkDeviceSize>(sliceBytes) * maxSlicesPerBatch);
+  ensureStagingBufferSize((VkDeviceSize)sliceBytes * maxSlicesPerBatch);
 
   const uint8_t* srcPtr = static_cast<const uint8_t*>(data);
   uint32_t remainingSlices = extent.depth;
@@ -4383,7 +4455,7 @@ void lvk::VulkanStagingDevice::imageData3D(VulkanImage& image,
 
   while (remainingSlices) {
     const uint32_t batchSlices = std::min(remainingSlices, maxSlicesPerBatch);
-    const VkDeviceSize batchBytes = static_cast<VkDeviceSize>(batchSlices) * sliceBytes;
+    const VkDeviceSize batchBytes = (VkDeviceSize)batchSlices * sliceBytes;
 
     MemoryRegionDesc desc = getNextFreeOffset(batchBytes);
     if (desc.size_ < batchBytes) {
@@ -4413,8 +4485,8 @@ void lvk::VulkanStagingDevice::imageData3D(VulkanImage& image,
         .bufferRowLength = 0,
         .bufferImageHeight = 0,
         .imageSubresource = VkImageSubresourceLayers{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
-        .imageOffset = {.x = offset.x, .y = offset.y, .z = static_cast<int32_t>(currentZ)},
-        .imageExtent = {.width = extent.width, .height = extent.height, .depth = batchSlices},
+        .imageOffset = {offset.x, offset.y, (int32_t)currentZ},
+        .imageExtent = {extent.width, extent.height, batchSlices},
     };
     if (ctx_.has_KHR_device_address_commands_) {
       // vkCmdCopyBufferToImage2() is a legacy command when VK_KHR_device_address_commands is enabled
@@ -4478,7 +4550,7 @@ void lvk::VulkanStagingDevice::getImageData(VulkanImage& image,
   LVK_ASSERT(image.vkImageLayout_ != VK_IMAGE_LAYOUT_UNDEFINED);
   LVK_ASSERT(range.layerCount == 1);
 
-  const uint64_t storageSize = static_cast<uint64_t>(extent.width) * extent.height * extent.depth * getBytesPerPixel(format);
+  const uint64_t storageSize = (uint64_t)extent.width * extent.height * extent.depth * getBytesPerPixel(format);
 
   ensureStagingBufferSize(storageSize);
 
@@ -4568,7 +4640,7 @@ void lvk::VulkanStagingDevice::getImageData(VulkanImage& image,
   }
 
   // 3. Copy data from staging buffer into data
-  std::memcpy(outData, stagingBuffer->getMappedPtr() + desc.offset_, storageSize);
+  memcpy(outData, stagingBuffer->getMappedPtr() + desc.offset_, storageSize);
 
   // 4. Transition back to the initial image layout
   const lvk::VulkanImmediateCommands::CommandBufferWrapper& wrapper2 = ctx_.immediate_->acquire();
@@ -4615,7 +4687,7 @@ void lvk::VulkanStagingDevice::ensureStagingBufferSize(VkDeviceSize sizeNeeded) 
   stagingBufferSize_ = sizeNeeded;
 
   char debugName[256] = {0};
-  (void)std::snprintf(debugName, sizeof(debugName) - 1, "Buffer: staging buffer %u", stagingBufferCounter_++);
+  (void)snprintf(debugName, sizeof(debugName) - 1, "Buffer: staging buffer %u", stagingBufferCounter_++);
 
   stagingBuffer_ = {
       &ctx_,
@@ -4753,7 +4825,7 @@ lvk::VulkanContext::VulkanContext(const lvk::ContextConfig& config, void* window
   volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(lvp_GetInstanceProcAddr));
 #else
   if (config_.customVkGetInstanceProcAddr) {
-    volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(config_.customVkGetInstanceProcAddr));
+    volkInitializeCustom((PFN_vkGetInstanceProcAddr)config_.customVkGetInstanceProcAddr);
   } else if (volkInitialize() != VK_SUCCESS) {
     LLOGW("volkInitialize() failed\n");
     exit(255);
@@ -5136,7 +5208,6 @@ lvk::Holder<lvk::AccelStructHandle> lvk::VulkanContext::createAccelerationStruct
 
   AccelStructHandle handle;
 
-  // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (desc.type) {
   case AccelStructType_BLAS:
     handle = createBLAS(desc, &result);
@@ -5315,13 +5386,13 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
   char debugNameImageView[256] = {0};
 
   if (hasDebugName) {
-    (void)std::snprintf(debugNameImage, sizeof(debugNameImage) - 1, "Image: %s", desc.debugName);
-    (void)std::snprintf(debugNameImageView, sizeof(debugNameImageView) - 1, "Image View: %s", desc.debugName);
+    (void)snprintf(debugNameImage, sizeof(debugNameImage) - 1, "Image: %s", desc.debugName);
+    (void)snprintf(debugNameImageView, sizeof(debugNameImageView) - 1, "Image View: %s", desc.debugName);
   }
 
   VkImageCreateFlags vkCreateFlags = 0;
-  VkImageViewType vkImageViewType = VK_IMAGE_VIEW_TYPE_2D;
-  VkImageType vkImageType = VK_IMAGE_TYPE_2D;
+  VkImageViewType vkImageViewType;
+  VkImageType vkImageType;
   VkSampleCountFlagBits vkSamples = VK_SAMPLE_COUNT_1_BIT;
   uint32_t numLayers = desc.numLayers;
   switch (desc.type) {
@@ -5346,7 +5417,7 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
     return {};
   }
 
-  const VkExtent3D vkExtent{.width = desc.dimensions.width, .height = desc.dimensions.height, .depth = desc.dimensions.depth};
+  const VkExtent3D vkExtent{desc.dimensions.width, desc.dimensions.height, desc.dimensions.depth};
   const uint32_t numLevels = desc.numMipLevels;
 
   if (!LVK_VERIFY(validateImageLimits(vkImageType, vkSamples, vkExtent, getVkPhysicalDeviceProperties().limits, outResult))) {
@@ -5414,7 +5485,7 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
 
   if (hasDebugName) {
     // store debug name
-    (void)std::snprintf(image.debugName_, sizeof(image.debugName_) - 1, "%s", desc.debugName);
+    (void)snprintf(image.debugName_, sizeof(image.debugName_) - 1, "%s", desc.debugName);
   }
 
   const uint32_t numPlanes = lvk::getNumImagePlanes(desc.format);
@@ -5472,16 +5543,15 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         .requiredFlags = isDeviceOnly ? VkMemoryPropertyFlags(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) : VkMemoryPropertyFlags{0},
     };
-    VkResult result =
-        vmaCreateImage(static_cast<VmaAllocator>(getVmaAllocator()), &ci, &vmaAllocInfo, &image.vkImage_, &image.vmaAllocation_, nullptr);
+    VkResult result = vmaCreateImage((VmaAllocator)getVmaAllocator(), &ci, &vmaAllocInfo, &image.vkImage_, &image.vmaAllocation_, nullptr);
     if (result != VK_SUCCESS && isDeviceOnly) {
       LLOGW("vmaCreateImage(): no device-local memory for a %ux%u image (VkResult %d); retrying with any memory type\n",
             vkExtent.width,
             vkExtent.height,
             result);
       const VmaAllocationCreateInfo vmaAllocInfoAnyMemory = {.flags = vmaAllocInfo.flags, .usage = vmaAllocInfo.usage};
-      result = vmaCreateImage(
-          static_cast<VmaAllocator>(getVmaAllocator()), &ci, &vmaAllocInfoAnyMemory, &image.vkImage_, &image.vmaAllocation_, nullptr);
+      result =
+          vmaCreateImage((VmaAllocator)getVmaAllocator(), &ci, &vmaAllocInfoAnyMemory, &image.vkImage_, &image.vmaAllocation_, nullptr);
     }
 
     if (!LVK_VERIFY(result == VK_SUCCESS)) {
@@ -5492,7 +5562,7 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
 
     // handle memory-mapped buffers
     if (memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
-      vmaMapMemory(static_cast<VmaAllocator>(getVmaAllocator()), image.vmaAllocation_, &image.mappedPtr_);
+      vmaMapMemory((VmaAllocator)getVmaAllocator(), image.vmaAllocation_, &image.mappedPtr_);
     }
   } else {
     // create image
@@ -5534,9 +5604,9 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
     }
 
     const VkBindImagePlaneMemoryInfo bindImagePlaneMemoryInfo[kNumMaxImagePlanes] = {
-        {.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, .pNext = nullptr, .planeAspect = VK_IMAGE_ASPECT_PLANE_0_BIT},
-        {.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, .pNext = nullptr, .planeAspect = VK_IMAGE_ASPECT_PLANE_1_BIT},
-        {.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, .pNext = nullptr, .planeAspect = VK_IMAGE_ASPECT_PLANE_2_BIT},
+        {VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, nullptr, VK_IMAGE_ASPECT_PLANE_0_BIT},
+        {VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, nullptr, VK_IMAGE_ASPECT_PLANE_1_BIT},
+        {VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, nullptr, VK_IMAGE_ASPECT_PLANE_2_BIT},
     };
     const VkBindImageMemoryInfo bindInfo[kNumMaxImagePlanes] = {
         lvk::getBindImageMemoryInfo(isDisjoint ? &bindImagePlaneMemoryInfo[0] : nullptr, img, image.vkMemory_[0]),
@@ -5565,10 +5635,10 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
   const VkImageAspectFlags aspect = getViewAspectFlags(image.isDepthFormat_, image.isStencilFormat_, lvk::TextureAspect_Default);
 
   const VkComponentMapping components = {
-      .r = static_cast<VkComponentSwizzle>(desc.components.r),
-      .g = static_cast<VkComponentSwizzle>(desc.components.g),
-      .b = static_cast<VkComponentSwizzle>(desc.components.b),
-      .a = static_cast<VkComponentSwizzle>(desc.components.a),
+      .r = VkComponentSwizzle(desc.components.r),
+      .g = VkComponentSwizzle(desc.components.g),
+      .b = VkComponentSwizzle(desc.components.b),
+      .a = VkComponentSwizzle(desc.components.a),
   };
 
   // a sampled view of a multiplanar (YUV) format always needs the Y'CbCr conversion chained in, regardless of whether the image is disjoint
@@ -5617,9 +5687,8 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
   if (desc.data) {
     LVK_ASSERT(desc.type == TextureType_2D || desc.type == TextureType_Cube);
     LVK_ASSERT(desc.dataNumMipLevels <= desc.numMipLevels);
-    const uint32_t dataNumLayers = desc.type == TextureType_Cube ? 6 : 1;
-    Result res =
-        upload(handle, {.dimensions = desc.dimensions, .numLayers = dataNumLayers, .numMipLevels = desc.dataNumMipLevels}, desc.data);
+    const uint32_t numLayers = desc.type == TextureType_Cube ? 6 : 1;
+    Result res = upload(handle, {.dimensions = desc.dimensions, .numLayers = numLayers, .numMipLevels = desc.dataNumMipLevels}, desc.data);
     if (!res.isOk()) {
       Result::setResult(outResult, res);
       return {};
@@ -5648,9 +5717,9 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTextureView(lvk::Textu
   image.isOwningVkImage_ = false;
 
   // drop all existing image views - they belong to the base image
-  image.imageViewStorage_ = VK_NULL_HANDLE;
-  std::memset(&image.imageViewForFramebuffer_, 0, sizeof(image.imageViewForFramebuffer_));
-  std::memset(&image.imageViewForFramebufferMultiview_, 0, sizeof(image.imageViewForFramebufferMultiview_));
+  memset(&image.imageViewStorage_, 0, sizeof(image.imageViewStorage_));
+  memset(&image.imageViewForFramebuffer_, 0, sizeof(image.imageViewForFramebuffer_));
+  memset(&image.imageViewForFramebufferMultiview_, 0, sizeof(image.imageViewForFramebufferMultiview_));
 
   if (!LVK_VERIFY(desc.aspect != TextureAspect_Depth || image.isDepthFormat_)) {
     Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "TextureAspect_Depth needs a format with a depth aspect");
@@ -5708,10 +5777,10 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTextureView(lvk::Textu
   }
 
   const VkComponentMapping components = {
-      .r = static_cast<VkComponentSwizzle>(desc.components.r),
-      .g = static_cast<VkComponentSwizzle>(desc.components.g),
-      .b = static_cast<VkComponentSwizzle>(desc.components.b),
-      .a = static_cast<VkComponentSwizzle>(desc.components.a),
+      .r = VkComponentSwizzle(desc.components.r),
+      .g = VkComponentSwizzle(desc.components.g),
+      .b = VkComponentSwizzle(desc.components.b),
+      .a = VkComponentSwizzle(desc.components.a),
   };
 
   image.imageView_ = image.createImageView(vkDevice_,
@@ -5768,7 +5837,7 @@ lvk::AccelStructHandle lvk::VulkanContext::createBLAS(const AccelStructDesc& des
 
   char debugNameBuffer[256] = {0};
   if (desc.debugName) {
-    (void)std::snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
+    (void)snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
   }
   lvk::AccelerationStructure accelStruct = {
       .buildFlags = buildFlagsToVkBuildAccelerationStructureFlags(desc.buildFlags),
@@ -5870,7 +5939,7 @@ lvk::AccelStructHandle lvk::VulkanContext::createOpacityMicromap(const AccelStru
 
   char debugNameBuffer[256] = {0};
   if (desc.debugName) {
-    (void)std::snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
+    (void)snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
   }
   lvk::AccelerationStructure accelStruct = {
       .buildFlags = buildFlagsToVkBuildAccelerationStructureFlags(desc.buildFlags),
@@ -5956,7 +6025,7 @@ lvk::AccelStructHandle lvk::VulkanContext::createTLAS(const AccelStructDesc& des
 
   char debugNameBuffer[256] = {0};
   if (desc.debugName) {
-    (void)std::snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
+    (void)snprintf(debugNameBuffer, sizeof(debugNameBuffer) - 1, "Buffer: %s", desc.debugName);
   }
   lvk::AccelerationStructure accelStruct = {
       .isTLAS = true,
@@ -6090,10 +6159,10 @@ const VkSamplerYcbcrConversionInfo* lvk::VulkanContext::getOrCreateYcbcrConversi
       .format = vkFormat,
       .ycbcrModel = VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709,
       .ycbcrRange = VK_SAMPLER_YCBCR_RANGE_ITU_NARROW,
-      .components = {.r = VK_COMPONENT_SWIZZLE_IDENTITY,
-                     .g = VK_COMPONENT_SWIZZLE_IDENTITY,
-                     .b = VK_COMPONENT_SWIZZLE_IDENTITY,
-                     .a = VK_COMPONENT_SWIZZLE_IDENTITY},
+      .components = {VK_COMPONENT_SWIZZLE_IDENTITY,
+                     VK_COMPONENT_SWIZZLE_IDENTITY,
+                     VK_COMPONENT_SWIZZLE_IDENTITY,
+                     VK_COMPONENT_SWIZZLE_IDENTITY},
       .xChromaOffset = midpoint ? VK_CHROMA_LOCATION_MIDPOINT : VK_CHROMA_LOCATION_COSITED_EVEN,
       .yChromaOffset = midpoint ? VK_CHROMA_LOCATION_MIDPOINT : VK_CHROMA_LOCATION_COSITED_EVEN,
       .chromaFilter = VK_FILTER_LINEAR,
@@ -6278,11 +6347,11 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RenderPipelineHandle handle, Render
     const VkPushConstantRange range = {
         .stageFlags = rps->shaderStageFlags_,
         .offset = 0,
-        .size = static_cast<uint32_t>(getAlignedSize(pushConstantsSize, 16)),
+        .size = (uint32_t)getAlignedSize(pushConstantsSize, 16),
     };
     const VkPipelineLayoutCreateInfo ci = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(dsls)),
+        .setLayoutCount = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(dsls),
         .pSetLayouts = dsls,
         .pushConstantRangeCount = pushConstantsSize ? 1u : 0u,
         .pPushConstantRanges = pushConstantsSize ? &range : nullptr,
@@ -6290,7 +6359,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RenderPipelineHandle handle, Render
     VK_ASSERT(vkCreatePipelineLayout(vkDevice_, &ci, nullptr, &layout));
     char pipelineLayoutName[256] = {0};
     if (rps->desc_.debugName) {
-      (void)std::snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", rps->desc_.debugName);
+      (void)snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", rps->desc_.debugName);
     }
     VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)layout, pipelineLayoutName));
   }
@@ -6421,7 +6490,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RayTracingPipelineHandle handle) {
 
     const VkPushConstantRange range = {
         .stageFlags = rtps->shaderStageFlags_,
-        .size = static_cast<uint32_t>(getAlignedSize(pushConstantsSize, 16)),
+        .size = (uint32_t)getAlignedSize(pushConstantsSize, 16),
     };
 
     const VkPipelineLayoutCreateInfo ciPipelineLayout = {
@@ -6434,7 +6503,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RayTracingPipelineHandle handle) {
     VK_ASSERT(vkCreatePipelineLayout(vkDevice_, &ciPipelineLayout, nullptr, &rtps->pipelineLayout_));
     char pipelineLayoutName[256] = {0};
     if (rtps->debugName_) {
-      (void)std::snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", rtps->debugName_);
+      (void)snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", rtps->debugName_);
     }
     VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)rtps->pipelineLayout_, pipelineLayoutName));
   }
@@ -6459,7 +6528,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RayTracingPipelineHandle handle) {
   };
 
   const uint32_t kMaxShaderGroups =
-      static_cast<uint32_t>(rtps->smRayGen_.size() + rtps->smMiss_.size() + rtps->smCallable_.size() + rtps->hitGroups_.size());
+      (uint32_t)(rtps->smRayGen_.size() + rtps->smMiss_.size() + rtps->smCallable_.size() + rtps->hitGroups_.size());
   std::vector<VkRayTracingShaderGroupCreateInfoKHR> shaderGroups(kMaxShaderGroups);
   uint32_t numShaderGroups = 0;
   uint32_t idxMiss = 0;
@@ -6554,7 +6623,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RayTracingPipelineHandle handle) {
   // shader binding table
   const VkPhysicalDeviceRayTracingPipelinePropertiesKHR& props = rayTracingPipelineProperties_;
   const uint32_t handleSize = props.shaderGroupHandleSize;
-  const uint32_t handleSizeAligned = static_cast<uint32_t>(getAlignedSize(props.shaderGroupHandleSize, props.shaderGroupHandleAlignment));
+  const uint32_t handleSizeAligned = getAlignedSize(props.shaderGroupHandleSize, props.shaderGroupHandleAlignment);
   const uint32_t sbtSize = numShaderGroups * handleSizeAligned;
 
   LVK_ASSERT(sbtSize);
@@ -6568,7 +6637,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(RayTracingPipelineHandle handle) {
   // repack SBT respecting `shaderGroupBaseAlignment`
   std::vector<uint8_t> sbtStorage(sbtBufferSize);
   for (uint32_t i = 0; i != numShaderGroups; i++) {
-    std::memcpy(sbtStorage.data() + i * sbtEntrySizeAligned, shaderHandleStorage.data() + i * handleSizeAligned, handleSize);
+    memcpy(sbtStorage.data() + i * sbtEntrySizeAligned, shaderHandleStorage.data() + i * handleSizeAligned, handleSize);
   }
 
   rtps->sbt = createBuffer(
@@ -6644,7 +6713,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(ComputePipelineHandle handle) {
       const VkPushConstantRange range = {
           .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
           .offset = 0,
-          .size = static_cast<uint32_t>(getAlignedSize(sm->pushConstantsSize, 16)),
+          .size = (uint32_t)getAlignedSize(sm->pushConstantsSize, 16),
       };
       const VkPipelineLayoutCreateInfo ci = {
           .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
@@ -6656,7 +6725,7 @@ VkPipeline lvk::VulkanContext::getVkPipeline(ComputePipelineHandle handle) {
       VK_ASSERT(vkCreatePipelineLayout(vkDevice_, &ci, nullptr, &cps->pipelineLayout_));
       char pipelineLayoutName[256] = {0};
       if (cps->desc_.debugName) {
-        (void)std::snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", cps->desc_.debugName);
+        (void)snprintf(pipelineLayoutName, sizeof(pipelineLayoutName) - 1, "Pipeline Layout: %s", cps->desc_.debugName);
       }
       VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)cps->pipelineLayout_, pipelineLayoutName));
     }
@@ -6687,7 +6756,7 @@ lvk::Holder<lvk::ComputePipelineHandle> lvk::VulkanContext::createComputePipelin
   if (desc.specInfo.data && desc.specInfo.dataSize) {
     // copy into a local storage
     cps.specConstantDataStorage_ = malloc(desc.specInfo.dataSize);
-    std::memcpy(cps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
+    memcpy(cps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
     cps.desc_.specInfo.data = cps.specConstantDataStorage_;
   }
 
@@ -6717,7 +6786,7 @@ lvk::Holder<lvk::RayTracingPipelineHandle> lvk::VulkanContext::createRayTracingP
   if (desc.specInfo.data && desc.specInfo.dataSize) {
     // copy into a local storage
     rtps.specConstantDataStorage_ = malloc(desc.specInfo.dataSize);
-    std::memcpy(rtps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
+    memcpy(rtps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
     rtps.specInfo_.data = rtps.specConstantDataStorage_;
   }
 
@@ -6758,7 +6827,7 @@ lvk::Holder<lvk::RenderPipelineHandle> lvk::VulkanContext::createRenderPipeline(
       const SpecializationConstantEntry& entry = desc.specInfo.entries[i];
       // some ad hoc guessing...
       if (entry.size == sizeof(uint32_t) && entry.offset + sizeof(uint32_t) <= desc.specInfo.dataSize) {
-        const uint32_t value = *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(desc.specInfo.data) + entry.offset);
+        const uint32_t value = *(const uint32_t*)((const uint8_t*)desc.specInfo.data + entry.offset);
         if (value < texturesPool_.objects_.size() && lvk::getNumImagePlanes(texturesPool_.objects_[value].vkImageFormat_) > 1) {
           rps.workaround_yuvTextureIndex_ = value;
           break;
@@ -6777,10 +6846,8 @@ lvk::Holder<lvk::RenderPipelineHandle> lvk::VulkanContext::createRenderPipeline(
   for (uint32_t i = 0; i != rps.numAttributes_; i++) {
     const VertexInput::VertexAttribute& attr = vstate.attributes[i];
 
-    rps.vkAttributes_[i] = {.location = attr.location,
-                            .binding = attr.binding,
-                            .format = vertexFormatToVkFormat(attr.format),
-                            .offset = static_cast<uint32_t>(attr.offset)};
+    rps.vkAttributes_[i] = {
+        .location = attr.location, .binding = attr.binding, .format = vertexFormatToVkFormat(attr.format), .offset = (uint32_t)attr.offset};
 
     if (!bufferAlreadyBound[attr.binding]) {
       bufferAlreadyBound[attr.binding] = true;
@@ -6795,7 +6862,7 @@ lvk::Holder<lvk::RenderPipelineHandle> lvk::VulkanContext::createRenderPipeline(
   if (desc.specInfo.data && desc.specInfo.dataSize) {
     // copy into a local storage
     rps.specConstantDataStorage_ = malloc(desc.specInfo.dataSize);
-    std::memcpy(rps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
+    memcpy(rps.specConstantDataStorage_, desc.specInfo.data, desc.specInfo.dataSize);
     rps.desc_.specInfo.data = rps.specConstantDataStorage_;
   }
 
@@ -6865,7 +6932,7 @@ void lvk::VulkanContext::destroy(lvk::ShaderModuleHandle handle) {
     // https://registry.khronos.org/vulkan/specs/1.3/html/chap9.html#vkDestroyShaderModule
     vkDestroyShaderModule(vkDevice_, state->sm, nullptr);
   }
-  free(const_cast<uint32_t*>(state->ci.pCode));
+  free((void*)state->ci.pCode);
 
   shaderModulesPool_.destroy(handle);
 }
@@ -6907,10 +6974,10 @@ void lvk::VulkanContext::destroy(BufferHandle handle) {
 
   if (LVK_VULKAN_USE_VMA) {
     if (buf->mappedPtr_) {
-      vmaUnmapMemory(static_cast<VmaAllocator>(getVmaAllocator()), buf->vmaAllocation_);
+      vmaUnmapMemory((VmaAllocator)getVmaAllocator(), buf->vmaAllocation_);
     }
     deferredTask(std::packaged_task<void()>([vma = getVmaAllocator(), buffer = buf->vkBuffer_, allocation = buf->vmaAllocation_]() {
-      vmaDestroyBuffer(static_cast<VmaAllocator>(vma), buffer, allocation);
+      vmaDestroyBuffer((VmaAllocator)vma, buffer, allocation);
     }));
   } else {
     if (buf->mappedPtr_) {
@@ -6982,10 +7049,10 @@ void lvk::VulkanContext::destroy(lvk::TextureHandle handle) {
 
   if (tex->vmaAllocation_) {
     if (tex->mappedPtr_) {
-      vmaUnmapMemory(static_cast<VmaAllocator>(getVmaAllocator()), tex->vmaAllocation_);
+      vmaUnmapMemory((VmaAllocator)getVmaAllocator(), tex->vmaAllocation_);
     }
     deferredTask(std::packaged_task<void()>([vma = getVmaAllocator(), image = tex->vkImage_, allocation = tex->vmaAllocation_]() {
-      vmaDestroyImage(static_cast<VmaAllocator>(vma), image, allocation);
+      vmaDestroyImage((VmaAllocator)vma, image, allocation);
     }));
   } else {
     if (tex->mappedPtr_) {
@@ -7066,7 +7133,7 @@ uint64_t lvk::VulkanContext::gpuAddress(AccelStructHandle handle) const {
 
   LVK_ASSERT(as && as->deviceAddress);
 
-  return as ? static_cast<uint64_t>(as->deviceAddress) : 0u;
+  return as ? (uint64_t)as->deviceAddress : 0u;
 }
 
 lvk::Result lvk::VulkanContext::upload(lvk::BufferHandle handle, const void* data, size_t size, size_t offset) {
@@ -7132,7 +7199,7 @@ uint64_t lvk::VulkanContext::gpuAddress(BufferHandle handle, size_t offset) cons
 
   LVK_ASSERT(buf && buf->vkDeviceAddress_);
 
-  return buf ? static_cast<uint64_t>(buf->vkDeviceAddress_ + offset) : 0u;
+  return buf ? (uint64_t)buf->vkDeviceAddress_ + offset : 0u;
 }
 
 void lvk::VulkanContext::flushMappedMemory(BufferHandle handle, size_t offset, size_t size) const {
@@ -7174,22 +7241,21 @@ lvk::Result lvk::VulkanContext::download(lvk::TextureHandle handle, const Textur
   const Result result = validateRange(texture->vkExtent_, texture->numLevels_, range);
 
   if (!LVK_VERIFY(result.isOk())) {
-    return result; // NOLINT(clang-diagnostic-nrvo)
+    return result;
   }
 
-  stagingDevice_->getImageData(
-      *texture,
-      VkOffset3D{.x = range.offset.x, .y = range.offset.y, .z = range.offset.z},
-      VkExtent3D{.width = range.dimensions.width, .height = range.dimensions.height, .depth = range.dimensions.depth},
-      VkImageSubresourceRange{
-          .aspectMask = texture->getImageAspectFlags(),
-          .baseMipLevel = range.mipLevel,
-          .levelCount = range.numMipLevels,
-          .baseArrayLayer = range.layer,
-          .layerCount = range.numLayers,
-      },
-      texture->vkImageFormat_,
-      outData);
+  stagingDevice_->getImageData(*texture,
+                               VkOffset3D{range.offset.x, range.offset.y, range.offset.z},
+                               VkExtent3D{range.dimensions.width, range.dimensions.height, range.dimensions.depth},
+                               VkImageSubresourceRange{
+                                   .aspectMask = texture->getImageAspectFlags(),
+                                   .baseMipLevel = range.mipLevel,
+                                   .levelCount = range.numMipLevels,
+                                   .baseArrayLayer = range.layer,
+                                   .layerCount = range.numLayers,
+                               },
+                               texture->vkImageFormat_,
+                               outData);
 
   return Result();
 }
@@ -7219,12 +7285,11 @@ lvk::Result lvk::VulkanContext::upload(lvk::TextureHandle handle,
   VkFormat vkFormat = texture->vkImageFormat_;
 
   if (texture->vkType_ == VK_IMAGE_TYPE_3D) {
-    stagingDevice_->imageData3D(
-        *texture,
-        VkOffset3D{.x = range.offset.x, .y = range.offset.y, .z = range.offset.z},
-        VkExtent3D{.width = range.dimensions.width, .height = range.dimensions.height, .depth = range.dimensions.depth},
-        vkFormat,
-        data);
+    stagingDevice_->imageData3D(*texture,
+                                VkOffset3D{range.offset.x, range.offset.y, range.offset.z},
+                                VkExtent3D{range.dimensions.width, range.dimensions.height, range.dimensions.depth},
+                                vkFormat,
+                                data);
   } else {
     const VkRect2D imageRegion = {
         .offset = {.x = range.offset.x, .y = range.offset.y},
@@ -7303,7 +7368,7 @@ lvk::Holder<lvk::ShaderModuleHandle> lvk::VulkanContext::createShaderModule(cons
   auto isSlang = [](const char* code) {
     if (!code)
       return false;
-    return std::strstr(code, "[shader(\"") != nullptr;
+    return strstr(code, "[shader(\"") != nullptr;
   };
   ShaderModuleState sm =
       desc.dataSize ? createShaderModuleFromSPIRV(desc.data, desc.dataSize, desc.debugName, &result) // binary
@@ -7348,10 +7413,10 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromSPIRV(const voi
   const VkShaderModuleCreateInfo ci = {
       .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
       .codeSize = numBytes,
-      .pCode = static_cast<const uint32_t*>(malloc(numBytes)),
+      .pCode = (const uint32_t*)malloc(numBytes),
   };
 
-  std::memcpy(const_cast<uint32_t*>(ci.pCode), spirv, numBytes);
+  memcpy((void*)ci.pCode, spirv, numBytes);
 
   VkShaderModule sm = VK_NULL_HANDLE;
   if (workaround_noMaintenance5_) {
@@ -7383,12 +7448,12 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromGLSL(ShaderStag
   }
 
   auto addCode = [source, &sourcePatched](const char* substr, const char* code) -> void {
-    if (std::strstr(source, substr)) {
+    if (strstr(source, substr)) {
       sourcePatched.append(code);
     }
   };
 
-  if (std::strstr(source, "#version ") == nullptr) {
+  if (strstr(source, "#version ") == nullptr) {
     if (vkStage == VK_SHADER_STAGE_TASK_BIT_EXT || vkStage == VK_SHADER_STAGE_MESH_BIT_EXT) {
       sourcePatched +=
           "#version 460\n"
@@ -7493,7 +7558,7 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromGLSL(ShaderStag
   }
 
   // Adreno GPUs: rewrite unbounded kTLAS[] to fixed-size kTLAS[128]
-  if (workaround_fixedSizeAccelStructArray_ && std::strstr(source, "kTLAS[]")) {
+  if (workaround_fixedSizeAccelStructArray_ && strstr(source, "kTLAS[]")) {
     if (sourcePatched.empty()) {
       sourcePatched = source;
     }
@@ -7502,7 +7567,7 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromGLSL(ShaderStag
   }
 
   // Adreno 840: strip array indexing from kSamplersYUV (YCbCr combined image samplers cannot be arrays)
-  if (workaround_noYcbcrSamplerArray_ && std::strstr(source, "kSamplersYUV[")) {
+  if (workaround_noYcbcrSamplerArray_ && strstr(source, "kSamplersYUV[")) {
     if (sourcePatched.empty()) {
       sourcePatched = source;
     }
@@ -7538,7 +7603,7 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromSlang(ShaderSta
   }
 
   auto addCode = [source, &sourcePatched](const char* substr, const char* code) -> void {
-    if (std::strstr(source, substr)) {
+    if (strstr(source, substr)) {
       sourcePatched.append(code);
     }
   };
@@ -7616,13 +7681,13 @@ lvk::ShaderModuleState lvk::VulkanContext::createShaderModuleFromSlang(ShaderSta
   source = sourcePatched.c_str();
 
   // Adreno GPUs: rewrite unbounded kTLAS[] to fixed-size kTLAS[128]
-  if (workaround_fixedSizeAccelStructArray_ && std::strstr(source, "kTLAS[]")) {
+  if (workaround_fixedSizeAccelStructArray_ && strstr(source, "kTLAS[]")) {
     replaceAll(sourcePatched, "kTLAS[]", "kTLAS[128]");
     source = sourcePatched.c_str();
   }
 
   // Adreno 840: strip array indexing from kSamplersYUV
-  if (workaround_noYcbcrSamplerArray_ && std::strstr(source, "kSamplersYUV[")) {
+  if (workaround_noYcbcrSamplerArray_ && strstr(source, "kSamplersYUV[")) {
     replaceAll(sourcePatched, "kSamplersYUV[]", "kSamplersYUV");
     stripArrayIndex(sourcePatched, "kSamplersYUV");
     source = sourcePatched.c_str();
@@ -7673,7 +7738,7 @@ lvk::TextureHandle lvk::VulkanContext::getCurrentSwapchainTexture() {
 
   LVK_ASSERT_MSG(texturesPool_.get(tex)->vkImageFormat_ != VK_FORMAT_UNDEFINED, "Invalid image format");
 
-  return tex; // NOLINT(clang-diagnostic-nrvo)
+  return tex;
 }
 
 lvk::SurfaceTransform lvk::VulkanContext::getSwapchainSurfaceTransform() const {
@@ -7732,7 +7797,7 @@ lvk::Dimensions lvk::VulkanContext::getFragmentDensityMapMinTexelSize() const {
 }
 
 double lvk::VulkanContext::getTimestampPeriodToMs() const {
-  return static_cast<double>(getVkPhysicalDeviceProperties().limits.timestampPeriod) * 1e-6;
+  return double(getVkPhysicalDeviceProperties().limits.timestampPeriod) * 1e-6;
 }
 
 bool lvk::VulkanContext::getQueryPoolResults(QueryPoolHandle pool,
@@ -7762,7 +7827,6 @@ lvk::AccelStructSizes lvk::VulkanContext::getAccelStructSizes(const AccelStructD
   VkAccelerationStructureGeometryMicromapDataKHR micromapData{};
   std::vector<VkMicromapUsageKHR> usageCounts;
   VkAccelerationStructureBuildSizesInfoKHR accelerationStructureBuildSizesInfo{};
-  // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (desc.type) {
   case AccelStructType_BLAS:
     getBuildInfoBLAS(desc, accelerationStructureGeometry, opacityMicromap, accelerationStructureBuildSizesInfo);
@@ -7808,7 +7872,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
       }
       bool isAvailable = false;
       for (const VkLayerProperties& props : layerProperties) {
-        isAvailable = isAvailable || !std::strcmp(props.layerName, layer);
+        isAvailable = isAvailable || !strcmp(props.layerName, layer);
       }
       if (!isAvailable) {
         LLOGW("Layer `%s` is not available\n", layer);
@@ -7819,7 +7883,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
     [this, &layerProperties]() -> void {
       for (const VkLayerProperties& props : layerProperties) {
         for (const char* layer : kDefaultValidationLayers) {
-          if (!std::strcmp(props.layerName, layer)) {
+          if (!strcmp(props.layerName, layer)) {
             khronosValidationVersion_ = props.specVersion;
             return;
           }
@@ -7834,7 +7898,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
   for (const char* layer : config_.layers) {
     if (layer) {
       enabledLayers.push_back(layer);
-      hasMLEmulationLayer_ = hasMLEmulationLayer_ || !std::strncmp(layer, "VK_LAYER_ML_", 12);
+      hasMLEmulationLayer_ = hasMLEmulationLayer_ || !strncmp(layer, "VK_LAYER_ML_", 12);
     }
   }
   if (config_.enableValidation) {
@@ -7971,7 +8035,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
 #undef LAYER_SETTINGS_STRING
   const VkLayerSettingsCreateInfoEXT layerSettingsCreateInfo = {
       .sType = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT,
-      .settingCount = static_cast<uint32_t>(LVK_ARRAY_NUM_ELEMENTS(settings)),
+      .settingCount = (uint32_t)LVK_ARRAY_NUM_ELEMENTS(settings),
       .pSettings = settings,
   };
 
@@ -8004,9 +8068,9 @@ lvk::Result lvk::VulkanContext::createInstance() {
       .pNext = hasExtension(VK_EXT_LAYER_SETTINGS_EXTENSION_NAME, allInstanceExtensions) ? &layerSettingsCreateInfo : nullptr,
       .flags = hasPortabilityEnumeration ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0u,
       .pApplicationInfo = &appInfo,
-      .enabledLayerCount = static_cast<uint32_t>(enabledLayers.size()),
+      .enabledLayerCount = (uint32_t)enabledLayers.size(),
       .ppEnabledLayerNames = enabledLayers.empty() ? nullptr : enabledLayers.data(),
-      .enabledExtensionCount = static_cast<uint32_t>(enabledInstanceExtensionNames_.size()),
+      .enabledExtensionCount = (uint32_t)enabledInstanceExtensionNames_.size(),
       .ppEnabledExtensionNames = enabledInstanceExtensionNames_.data(),
   };
   VK_ASSERT(vkCreateInstance(&ci, nullptr, &vkInstance_));
@@ -8015,7 +8079,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
 
   // debug messenger
   if (hasDebugUtils) {
-    const VkDebugUtilsMessengerCreateInfoEXT messengerCi = {
+    const VkDebugUtilsMessengerCreateInfoEXT ci = {
         .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
         .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT |
                            VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
@@ -8024,7 +8088,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
         .pfnUserCallback = &vulkanDebugCallback,
         .pUserData = this,
     };
-    VK_ASSERT(vkCreateDebugUtilsMessengerEXT(vkInstance_, &messengerCi, nullptr, &vkDebugUtilsMessenger_));
+    VK_ASSERT(vkCreateDebugUtilsMessengerEXT(vkInstance_, &ci, nullptr, &vkDebugUtilsMessenger_));
   }
 
   LLOGL("%s layer version: %u.%u.%u\n",
@@ -8057,7 +8121,7 @@ void lvk::VulkanContext::createSurface(void* window, void* display) {
   const VkWin32SurfaceCreateInfoKHR ci = {
       .sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
       .hinstance = GetModuleHandle(nullptr),
-      .hwnd = static_cast<HWND>(window),
+      .hwnd = (HWND)window,
   };
   VK_ASSERT(vkCreateWin32SurfaceKHR(vkInstance_, &ci, nullptr, &vkSurface_));
 #elif defined(VK_USE_PLATFORM_ANDROID_KHR)
@@ -8065,23 +8129,23 @@ void lvk::VulkanContext::createSurface(void* window, void* display) {
       .sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR,
       .pNext = nullptr,
       .flags = 0,
-      .window = static_cast<ANativeWindow*>(window),
+      .window = (ANativeWindow*)window,
   };
   VK_ASSERT(vkCreateAndroidSurfaceKHR(vkInstance_, &ci, nullptr, &vkSurface_));
 #elif defined(VK_USE_PLATFORM_XLIB_KHR)
   const VkXlibSurfaceCreateInfoKHR ci = {
       .sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR,
       .flags = 0,
-      .dpy = static_cast<Display*>(display),
-      .window = reinterpret_cast<Window>(window),
+      .dpy = (Display*)display,
+      .window = (Window)window,
   };
   VK_ASSERT(vkCreateXlibSurfaceKHR(vkInstance_, &ci, nullptr, &vkSurface_));
 #elif defined(VK_USE_PLATFORM_WAYLAND_KHR)
   const VkWaylandSurfaceCreateInfoKHR ci = {
       .sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR,
       .flags = 0,
-      .display = static_cast<wl_display*>(display),
-      .surface = static_cast<wl_surface*>(window),
+      .display = (wl_display*)display,
+      .surface = (wl_surface*)window,
   };
   VK_ASSERT(vkCreateWaylandSurfaceKHR(vkInstance_, &ci, nullptr, &vkSurface_));
 #elif defined(VK_USE_PLATFORM_MACOS_MVK) || defined(VK_USE_PLATFORM_METAL_EXT)
@@ -8113,7 +8177,6 @@ uint32_t lvk::VulkanContext::queryDevices(HWDeviceDesc* outDevices, uint32_t max
   VK_ASSERT(vkEnumeratePhysicalDevices(vkInstance_, &deviceCount, vkDevices.data()));
 
   auto convertVulkanDeviceTypeToLVK = [](VkPhysicalDeviceType vkDeviceType) -> HWDeviceType {
-    // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
     switch (vkDeviceType) {
     case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
       return HWDeviceType_Integrated;
@@ -8138,8 +8201,8 @@ uint32_t lvk::VulkanContext::queryDevices(HWDeviceDesc* outDevices, uint32_t max
     const HWDeviceType deviceType = convertVulkanDeviceTypeToLVK(props2.properties.deviceType);
 
     if (outDevices && numCompatibleDevices < maxOutDevices) {
-      outDevices[numCompatibleDevices] = {.guid = reinterpret_cast<uintptr_t>(vkDevices[i]), .type = deviceType};
-      std::strncpy(outDevices[numCompatibleDevices].name, props2.properties.deviceName, std::strlen(props2.properties.deviceName));
+      outDevices[numCompatibleDevices] = {.guid = (uintptr_t)vkDevices[i], .type = deviceType};
+      strncpy(outDevices[numCompatibleDevices].name, props2.properties.deviceName, strlen(props2.properties.deviceName));
       numCompatibleDevices++;
     }
   }
@@ -8270,7 +8333,7 @@ void lvk::VulkanContext::getBuildInfoBLAS(const AccelStructDesc& desc,
   if (desc.micromap.valid()) {
     LVK_ASSERT(has_KHR_opacity_micromap_);
     const AccelerationStructure* micromap = accelStructuresPool_.get(desc.micromap);
-    [[maybe_unused]] const lvk::VulkanBuffer* indexBuffer = buffersPool_.get(desc.micromapIndexBuffer);
+    const lvk::VulkanBuffer* indexBuffer = buffersPool_.get(desc.micromapIndexBuffer);
     LVK_ASSERT(micromap && micromap->vkHandle);
     LVK_ASSERT(indexBuffer && (indexBuffer->vkUsageFlags_ & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR));
     const uint32_t indexStride = desc.micromapIndexFormat == IndexFormat_UI8    ? sizeof(uint8_t)
@@ -8278,8 +8341,7 @@ void lvk::VulkanContext::getBuildInfoBLAS(const AccelStructDesc& desc,
                                                                                 : sizeof(uint32_t);
     // VUID-vkCmdBuildAccelerationStructuresKHR-indexBuffer-11577
     LVK_ASSERT(desc.micromapIndexOffset % indexStride == 0);
-    LVK_ASSERT(desc.micromapIndexOffset + static_cast<VkDeviceSize>(indexStride) * desc.buildRange.primitiveCount <=
-               indexBuffer->bufferSize_);
+    LVK_ASSERT(desc.micromapIndexOffset + (VkDeviceSize)indexStride * desc.buildRange.primitiveCount <= indexBuffer->bufferSize_);
     outOpacityMicromap = VkAccelerationStructureTrianglesOpacityMicromapKHR{
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_TRIANGLES_OPACITY_MICROMAP_KHR,
         .indexType = indexFormatToVkIndexType(desc.micromapIndexFormat),
@@ -8374,8 +8436,8 @@ void lvk::VulkanContext::getBuildInfoOpacityMicromap(const AccelStructDesc& desc
   LVK_ASSERT(desc.micromapTriangles.valid());
   LVK_ASSERT(desc.micromapUsageCounts && desc.micromapNumUsageCounts);
 
-  [[maybe_unused]] const lvk::VulkanBuffer* dataBuffer = buffersPool_.get(desc.micromapData);
-  [[maybe_unused]] const lvk::VulkanBuffer* trianglesBuffer = buffersPool_.get(desc.micromapTriangles);
+  const lvk::VulkanBuffer* dataBuffer = buffersPool_.get(desc.micromapData);
+  const lvk::VulkanBuffer* trianglesBuffer = buffersPool_.get(desc.micromapTriangles);
 
   // VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11551
   LVK_ASSERT(dataBuffer->vkUsageFlags_ & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
@@ -8390,15 +8452,15 @@ void lvk::VulkanContext::getBuildInfoOpacityMicromap(const AccelStructDesc& desc
   outUsageCounts.clear();
   outUsageCounts.reserve(desc.micromapNumUsageCounts);
 
-  [[maybe_unused]] uint64_t numTriangles = 0;
+  uint64_t numTriangles = 0;
 
   for (uint32_t i = 0; i != desc.micromapNumUsageCounts; i++) {
     const OpacityMicromapUsage& usage = desc.micromapUsageCounts[i];
     // VUID-VkAccelerationStructureGeometryMicromapDataKHR-subdivisionLevel-11645
     // VUID-VkAccelerationStructureBuildGeometryInfoKHR-subdivisionLevel-11564
-    [[maybe_unused]] const uint32_t maxSubdivisionLevel = usage.format == OpacityMicromapFormat_2State
-                                                              ? opacityMicromapProperties_.maxOpacity2StateSubdivisionLevel
-                                                              : opacityMicromapProperties_.maxOpacity4StateSubdivisionLevel;
+    const uint32_t maxSubdivisionLevel = usage.format == OpacityMicromapFormat_2State
+                                             ? opacityMicromapProperties_.maxOpacity2StateSubdivisionLevel
+                                             : opacityMicromapProperties_.maxOpacity4StateSubdivisionLevel;
     LVK_ASSERT_MSG(usage.subdivisionLevel <= maxSubdivisionLevel, "Opacity micromap subdivision level is not supported");
     numTriangles += usage.count;
     outUsageCounts.push_back(VkMicromapUsageKHR{
@@ -8415,7 +8477,7 @@ void lvk::VulkanContext::getBuildInfoOpacityMicromap(const AccelStructDesc& desc
 
   outMicromapData = VkAccelerationStructureGeometryMicromapDataKHR{
       .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_MICROMAP_DATA_KHR,
-      .usageCountsCount = static_cast<uint32_t>(outUsageCounts.size()),
+      .usageCountsCount = (uint32_t)outUsageCounts.size(),
       .pUsageCounts = outUsageCounts.data(),
       .data = data,
       .triangleArray = triangleArray,
@@ -8450,8 +8512,7 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
     return Result(Result::Code::RuntimeError, "Vulkan is not supported");
   }
 
-  // NOLINTNEXTLINE(performance-no-int-to-ptr)
-  vkPhysicalDevice_ = reinterpret_cast<VkPhysicalDevice>(desc.guid);
+  vkPhysicalDevice_ = (VkPhysicalDevice)desc.guid;
 
   useStaging_ = !isHostVisibleSingleHeapMemory(vkPhysicalDevice_);
 
@@ -8502,6 +8563,10 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
     vkComputeShaderDerivativesFeatures_.pNext = vkFeatures10_.pNext;
     vkFeatures10_.pNext = &vkComputeShaderDerivativesFeatures_;
   }
+  if (hasExtension(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME, allDeviceExtensions)) {
+    vkCooperativeMatrixFeatures_.pNext = vkFeatures10_.pNext;
+    vkFeatures10_.pNext = &vkCooperativeMatrixFeatures_;
+  }
   if (hasExtension(VK_KHR_OPACITY_MICROMAP_EXTENSION_NAME, allDeviceExtensions)) {
     addNextPhysicalDeviceProperties(&opacityMicromapProperties_);
   }
@@ -8527,10 +8592,10 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
 
   const uint32_t apiVersion = vkPhysicalDeviceProperties2_.properties.apiVersion;
 
-  workaround_fixedSizeAccelStructArray_ = std::strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno") != nullptr;
+  workaround_fixedSizeAccelStructArray_ = strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno") != nullptr;
   // Adreno 840 cannot handle arrays (of any size) of combined image samplers with YCbCr immutable samplers
-  workaround_noYcbcrSamplerArray_ = std::strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno (TM) 840") != nullptr;
-  workaround_noMultiInstanceTLASUpdate_ = std::strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno (TM) 840") != nullptr;
+  workaround_noYcbcrSamplerArray_ = strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno (TM) 840") != nullptr;
+  workaround_noMultiInstanceTLASUpdate_ = strstr(vkPhysicalDeviceProperties2_.properties.deviceName, "Adreno (TM) 840") != nullptr;
   // Quest 3 does not advertise VK_KHR_maintenance5: cannot rely on the shader-module-identifier pipeline path
   // LVK must materialize a real VkShaderModule for each pipeline stage instead
   workaround_noMaintenance5_ = !hasExtension(VK_KHR_MAINTENANCE_5_EXTENSION_NAME, allDeviceExtensions);
@@ -8696,8 +8761,7 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
       .pushDescriptor = VK_TRUE,
   };
 
-  void* createInfoNext = config_.vulkanVersion >= VulkanVersion_1_4 ? static_cast<void*>(&deviceFeatures14)
-                                                                    : static_cast<void*>(&deviceFeatures13);
+  void* createInfoNext = config_.vulkanVersion >= VulkanVersion_1_4 ? (void*)&deviceFeatures14 : (void*)&deviceFeatures13;
 
   VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
@@ -8741,6 +8805,10 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR,
       .computeDerivativeGroupQuads = vkComputeShaderDerivativesFeatures_.computeDerivativeGroupQuads,
       .computeDerivativeGroupLinear = vkComputeShaderDerivativesFeatures_.computeDerivativeGroupLinear,
+  };
+  VkPhysicalDeviceCooperativeMatrixFeaturesKHR cooperativeMatrixFeatures = {
+      .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR,
+      .cooperativeMatrix = VK_TRUE,
   };
   VkPhysicalDeviceRayTracingInvocationReorderFeaturesEXT rayTracingInvocationReorderFeatures = {
       .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_FEATURES_EXT,
@@ -8890,6 +8958,10 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
   if (vkComputeShaderDerivativesFeatures_.computeDerivativeGroupQuads || vkComputeShaderDerivativesFeatures_.computeDerivativeGroupLinear) {
     addOptionalExtension(
         VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME, has_KHR_compute_shader_derivatives_, &computeShaderDerivativesFeatures);
+  }
+  // Lavapipe advertises VK_KHR_cooperative_matrix without the `cooperativeMatrix` feature
+  if (vkCooperativeMatrixFeatures_.cooperativeMatrix) {
+    addOptionalExtension(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME, has_KHR_cooperative_matrix_, &cooperativeMatrixFeatures);
   }
   addOptionalExtension(VK_KHR_DEVICE_ADDRESS_COMMANDS_EXTENSION_NAME, has_KHR_device_address_commands_, &deviceAddressCommandsFeatures);
   if (has_KHR_acceleration_structure_ && has_KHR_device_address_commands_) {
@@ -9168,7 +9240,7 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
       .pNext = createInfoNext,
       .queueCreateInfoCount = numQueues,
       .pQueueCreateInfos = ciQueue,
-      .enabledExtensionCount = static_cast<uint32_t>(enabledDeviceExtensionNames_.size()),
+      .enabledExtensionCount = (uint32_t)enabledDeviceExtensionNames_.size(),
       .ppEnabledExtensionNames = enabledDeviceExtensionNames_.data(),
       .pEnabledFeatures = &deviceFeatures10,
   };
@@ -9217,14 +9289,14 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
 
   // create Vulkan pipeline cache
   {
-    const VkPipelineCacheCreateInfo cacheCi = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = VkPipelineCacheCreateFlags(0),
-        .initialDataSize = config_.pipelineCacheDataSize,
-        .pInitialData = config_.pipelineCacheData,
+    const VkPipelineCacheCreateInfo ci = {
+        VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
+        nullptr,
+        VkPipelineCacheCreateFlags(0),
+        config_.pipelineCacheDataSize,
+        config_.pipelineCacheData,
     };
-    vkCreatePipelineCache(vkDevice_, &cacheCi, nullptr, &pipelineCache_);
+    vkCreatePipelineCache(vkDevice_, &ci, nullptr, &pipelineCache_);
   }
 
   if (LVK_VULKAN_USE_VMA) {
@@ -9347,7 +9419,7 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
     const VkDescriptorSetLayoutCreateInfo dslci = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
         .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT,
-        .bindingCount = std::min(static_cast<uint32_t>(LVK_MAX_COLOR_ATTACHMENTS), limits.maxPerStageDescriptorInputAttachments),
+        .bindingCount = std::min((uint32_t)LVK_MAX_COLOR_ATTACHMENTS, limits.maxPerStageDescriptorInputAttachments),
         .pBindings = bindings,
     };
     VK_ASSERT(vkCreateDescriptorSetLayout(vkDevice_, &dslci, nullptr, &dslInputAttachments_));
@@ -9475,11 +9547,7 @@ lvk::Result lvk::VulkanContext::growDescriptorPool(VulkanContext::DescriptorSet&
         // multisampled images cannot be directly accessed from shaders
         const bool isTextureAvailable = (img.vkSamples_ & VK_SAMPLE_COUNT_1_BIT) == VK_SAMPLE_COUNT_1_BIT;
         const bool isYUVImage = isTextureAvailable && img.isSampledImage() && lvk::getNumImagePlanes(img.vkImageFormat_) > 1;
-        if (i < immutableSamplers.size()) {
-          // The bounds check above guarantees this access is in range; the static analyzer's heuristic cannot prove it.
-          // NOLINTNEXTLINE(facebook-hte-LocalUncheckedArrayBounds)
-          immutableSamplers[i] = isYUVImage ? getOrCreateYcbcrSampler(vkFormatToFormat(img.vkImageFormat_)) : firstYcbcrSampler;
-        }
+        immutableSamplers[i] = isYUVImage ? getOrCreateYcbcrSampler(vkFormatToFormat(img.vkImageFormat_)) : firstYcbcrSampler;
       }
     }
     immutableSamplersData = immutableSamplers.data();
@@ -9498,7 +9566,7 @@ lvk::Result lvk::VulkanContext::growDescriptorPool(VulkanContext::DescriptorSet&
       lvk::getDSLBinding(kBinding_StorageImages, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, maxTextures, stageFlags),
       lvk::getDSLBinding(kBinding_YUVImages,
                          VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                         static_cast<uint32_t>(immutableSamplers.size()) ? (workaround_noYcbcrSamplerArray_ ? 1u : maxTextures) : 0,
+                         (uint32_t)immutableSamplers.size() ? (workaround_noYcbcrSamplerArray_ ? 1u : maxTextures) : 0,
                          stageFlags,
                          immutableSamplersData),
       lvk::getDSLBinding(kBinding_AccelerationStructures, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, maxAccelStructs, stageFlags),
@@ -9511,14 +9579,14 @@ lvk::Result lvk::VulkanContext::growDescriptorPool(VulkanContext::DescriptorSet&
   }
   const VkDescriptorSetLayoutBindingFlagsCreateInfo setLayoutBindingFlagsCI = {
       .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO_EXT,
-      .bindingCount = static_cast<uint32_t>(has_KHR_acceleration_structure_ ? kBinding_NumBindings : kBinding_NumBindings - 1),
+      .bindingCount = uint32_t(has_KHR_acceleration_structure_ ? kBinding_NumBindings : kBinding_NumBindings - 1),
       .pBindingFlags = bindingFlags,
   };
   const VkDescriptorSetLayoutCreateInfo dslci = {
       .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
       .pNext = &setLayoutBindingFlagsCI,
       .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT_EXT,
-      .bindingCount = static_cast<uint32_t>(has_KHR_acceleration_structure_ ? kBinding_NumBindings : kBinding_NumBindings - 1),
+      .bindingCount = uint32_t(has_KHR_acceleration_structure_ ? kBinding_NumBindings : kBinding_NumBindings - 1),
       .pBindings = bindings,
   };
   VK_ASSERT(vkCreateDescriptorSetLayout(vkDevice_, &dslci, nullptr, &dset.vkDSL));
@@ -9620,6 +9688,10 @@ lvk::BufferHandle lvk::VulkanContext::createBuffer(VkDeviceSize bufferSize,
     }
 
     vmaAllocInfo.usage = VMA_MEMORY_USAGE_AUTO;
+    // createTensorBufferAliasing() can put a tensor on a storage buffer, and memory dedicated to the buffer cannot back the tensor
+    if (has_ARM_tensors_ && (usageFlags & VK_BUFFER_USAGE_STORAGE_BUFFER_BIT)) {
+      vmaAllocInfo.flags |= VMA_ALLOCATION_CREATE_CAN_ALIAS_BIT;
+    }
     vmaAllocInfo.minAlignment = [usageFlags]() -> VkDeviceSize {
       // VUID-VkAccelerationStructureCreateInfo2KHR-addressRange-11605: acceleration structure storage must be 256-byte aligned
       if (usageFlags & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR)
@@ -9630,16 +9702,16 @@ lvk::BufferHandle lvk::VulkanContext::createBuffer(VkDeviceSize bufferSize,
       return 16;
     }();
 
-    vmaCreateBuffer(static_cast<VmaAllocator>(getVmaAllocator()), &ci, &vmaAllocInfo, &buf.vkBuffer_, &buf.vmaAllocation_, nullptr);
+    vmaCreateBuffer((VmaAllocator)getVmaAllocator(), &ci, &vmaAllocInfo, &buf.vkBuffer_, &buf.vmaAllocation_, nullptr);
 
     // handle memory-mapped buffers
     if (memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
       // `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` is only a preference here, hence ask VMA what we actually got
       VkMemoryPropertyFlags allocMemFlags = 0;
-      vmaGetAllocationMemoryProperties(static_cast<VmaAllocator>(getVmaAllocator()), buf.vmaAllocation_, &allocMemFlags);
+      vmaGetAllocationMemoryProperties((VmaAllocator)getVmaAllocator(), buf.vmaAllocation_, &allocMemFlags);
       buf.isCoherentMemory_ = (allocMemFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
 
-      vmaMapMemory(static_cast<VmaAllocator>(getVmaAllocator()), buf.vmaAllocation_, &buf.mappedPtr_);
+      vmaMapMemory((VmaAllocator)getVmaAllocator(), buf.vmaAllocation_, &buf.mappedPtr_);
     }
   } else {
     // create buffer
@@ -9906,8 +9978,8 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
   LVK_ASSERT(texturesPool_.numObjects() >= 1);
   LVK_ASSERT(samplersPool_.numObjects() >= 1);
 
-  uint32_t newMaxTextures = std::max(dset.maxTextures, 16u);
-  uint32_t newMaxSamplers = std::max(dset.maxSamplers, 16u);
+  uint32_t newMaxTextures = std::max(dset.maxTextures, config_.initialMaxTextures);
+  uint32_t newMaxSamplers = std::max(dset.maxSamplers, config_.initialMaxSamplers);
   uint32_t newMaxAccelStructs = std::max(dset.maxAccelStructs, workaround_fixedSizeAccelStructArray_ ? 128u : 1u);
 
   while (texturesPool_.objects_.size() > newMaxTextures) {
@@ -10013,7 +10085,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
 
   VkWriteDescriptorSetAccelerationStructureKHR writeAccelStruct = {
       .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR,
-      .accelerationStructureCount = static_cast<uint32_t>(handlesAccelStructs.size()),
+      .accelerationStructureCount = (uint32_t)handlesAccelStructs.size(),
       .pAccelerationStructures = handlesAccelStructs.data(),
   };
 
@@ -10027,7 +10099,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
         .dstSet = dset.vkDSet,
         .dstBinding = kBinding_AccelerationStructures,
         .dstArrayElement = 0,
-        .descriptorCount = static_cast<uint32_t>(handlesAccelStructs.size()),
+        .descriptorCount = (uint32_t)handlesAccelStructs.size(),
         .descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
     };
   }
@@ -10038,7 +10110,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
         .dstSet = dset.vkDSet,
         .dstBinding = kBinding_Textures,
         .dstArrayElement = 0,
-        .descriptorCount = static_cast<uint32_t>(infoSampledImages.size()),
+        .descriptorCount = (uint32_t)infoSampledImages.size(),
         .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
         .pImageInfo = infoSampledImages.data(),
     };
@@ -10050,7 +10122,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
         .dstSet = dset.vkDSet,
         .dstBinding = kBinding_Samplers,
         .dstArrayElement = 0,
-        .descriptorCount = static_cast<uint32_t>(infoSamplers.size()),
+        .descriptorCount = (uint32_t)infoSamplers.size(),
         .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER,
         .pImageInfo = infoSamplers.data(),
     };
@@ -10062,7 +10134,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
         .dstSet = dset.vkDSet,
         .dstBinding = kBinding_StorageImages,
         .dstArrayElement = 0,
-        .descriptorCount = static_cast<uint32_t>(infoStorageImages.size()),
+        .descriptorCount = (uint32_t)infoStorageImages.size(),
         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
         .pImageInfo = infoStorageImages.data(),
     };
@@ -10074,7 +10146,7 @@ void lvk::VulkanContext::checkAndUpdateDescriptorSets() {
         .dstSet = dset.vkDSet,
         .dstBinding = kBinding_YUVImages,
         .dstArrayElement = 0,
-        .descriptorCount = static_cast<uint32_t>(infoYUVImages.size()),
+        .descriptorCount = (uint32_t)infoYUVImages.size(),
         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
         .pImageInfo = infoYUVImages.data(),
     };
@@ -10122,7 +10194,7 @@ lvk::SamplerHandle lvk::VulkanContext::createSampler(const VkSamplerCreateInfo& 
 
   VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_SAMPLER, (uint64_t)sampler, debugName));
 
-  SamplerHandle handle = samplersPool_.create(std::move(sampler));
+  SamplerHandle handle = samplersPool_.create(VkSampler(sampler));
 
   if (!writeSamplerDescriptor(handle.index())) {
     awaitingCreation_ = true;
@@ -10180,7 +10252,7 @@ void lvk::VulkanContext::querySurfaceCapabilities() {
     }
   }
 
-  uint32_t presentModeCount = 0;
+  uint32_t presentModeCount;
   VK_ASSERT(vkGetPhysicalDeviceSurfacePresentModesKHR(vkPhysicalDevice_, vkSurface_, &presentModeCount, nullptr));
 
   if (presentModeCount) {
@@ -10244,11 +10316,11 @@ uint32_t lvk::VulkanContext::getMaxStorageBufferRange() const {
 
 bool lvk::VulkanContext::isExtensionEnabled(const char* ext) const {
   for (const char* name : enabledInstanceExtensionNames_) {
-    if (std::strcmp(ext, name) == 0)
+    if (strcmp(ext, name) == 0)
       return true;
   }
   for (const char* name : enabledDeviceExtensionNames_) {
-    if (std::strcmp(ext, name) == 0)
+    if (strcmp(ext, name) == 0)
       return true;
   }
   return false;
@@ -10378,24 +10450,24 @@ void copyTensorDataStrided(void* strided,
                            uint64_t size,
                            bool packedToStrided) {
   const uint32_t rank = tensor.rank_;
-  const bool isPacked = static_cast<uint64_t>(tensor.strides_[0]) * static_cast<uint64_t>(tensor.dimensions_[0]) == tensor.dataSize_;
-  const uint64_t rowSize = isPacked ? tensor.dataSize_ : static_cast<uint64_t>(tensor.dimensions_[rank - 1]) * tensor.elementSize_;
+  const bool isPacked = (uint64_t)tensor.strides_[0] * (uint64_t)tensor.dimensions_[0] == tensor.dataSize_;
+  const uint64_t rowSize = isPacked ? tensor.dataSize_ : (uint64_t)tensor.dimensions_[rank - 1] * tensor.elementSize_;
   const uint64_t end = packedOffset + size;
 
   for (uint64_t offset = packedOffset; offset < end;) {
     uint64_t row = offset / rowSize;
     uint64_t stridedOffset = offset % rowSize;
     for (uint32_t i = rank - 1; i > 0 && !isPacked; i--) {
-      stridedOffset += (row % static_cast<uint64_t>(tensor.dimensions_[i - 1])) * static_cast<uint64_t>(tensor.strides_[i - 1]);
-      row /= static_cast<uint64_t>(tensor.dimensions_[i - 1]);
+      stridedOffset += (row % (uint64_t)tensor.dimensions_[i - 1]) * (uint64_t)tensor.strides_[i - 1];
+      row /= (uint64_t)tensor.dimensions_[i - 1];
     }
     const uint64_t run = std::min(end - offset, rowSize - offset % rowSize);
     uint8_t* packedPtr = static_cast<uint8_t*>(packed) + (offset - packedOffset);
     uint8_t* stridedPtr = static_cast<uint8_t*>(strided) + stridedOffset;
     if (packedToStrided) {
-      std::memcpy(stridedPtr, packedPtr, run);
+      memcpy(stridedPtr, packedPtr, run);
     } else {
-      std::memcpy(packedPtr, stridedPtr, run);
+      memcpy(packedPtr, stridedPtr, run);
     }
     offset += run;
   }
@@ -10419,6 +10491,43 @@ VkAccessFlags2 tensorAccessFlagsForStages(VkPipelineStageFlags2 stages) {
 }
 
 } // namespace
+
+uint64_t lvk::VulkanContext::getTensorBufferSize(const TensorDesc& desc) const {
+  const uint64_t dataSize = getTensorDataSize(desc);
+  if (!has_ARM_tensors_ || !desc.rank || desc.rank > LVK_MAX_TENSOR_RANK) {
+    return dataSize;
+  }
+  const bool needsOptimalTensor = (desc.usage & TensorUsageBits_DataGraph) &&
+                                  !(getTensorFormatSupport(desc.format, TensorTiling_Linear) & TensorUsageBits_DataGraph);
+  const TensorUsageFlags usage = needsOptimalTensor ? (TensorUsageFlags)((desc.usage & ~TensorUsageBits_DataGraph) |
+                                                                         TensorUsageBits_TransferSrc | TensorUsageBits_TransferDst)
+                                                    : desc.usage;
+  bool hasCustomStrides = false;
+  for (uint32_t i = 0; i != desc.rank; i++) {
+    hasCustomStrides = hasCustomStrides || desc.strides[i] != 0;
+  }
+  const VkTensorDescriptionARM description = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_DESCRIPTION_ARM,
+      .tiling = VK_TENSOR_TILING_LINEAR_ARM, // as in createTensorBufferAliasing()
+      .format = lvk::formatToVkFormat(desc.format),
+      .dimensionCount = desc.rank,
+      .pDimensions = desc.dimensions,
+      .pStrides = hasCustomStrides ? desc.strides : nullptr,
+      .usage = tensorUsageToVkTensorUsage(usage),
+  };
+  const VkTensorCreateInfoARM ci = {
+      .sType = VK_STRUCTURE_TYPE_TENSOR_CREATE_INFO_ARM,
+      .pDescription = &description,
+      .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+  };
+  const VkDeviceTensorMemoryRequirementsARM info = {
+      .sType = VK_STRUCTURE_TYPE_DEVICE_TENSOR_MEMORY_REQUIREMENTS_ARM,
+      .pCreateInfo = &ci,
+  };
+  VkMemoryRequirements2 requirements = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
+  vkGetDeviceTensorMemoryRequirementsARM(vkDevice_, &info, &requirements);
+  return std::max(dataSize, (uint64_t)requirements.memoryRequirements.size);
+}
 
 lvk::TensorHandle lvk::VulkanContext::createTensor(const VkTensorDescriptionARM& description,
                                                    VkMemoryPropertyFlags memFlags,
@@ -10448,7 +10557,7 @@ lvk::TensorHandle lvk::VulkanContext::createTensor(const VkTensorDescriptionARM&
   };
   for (uint32_t i = 0; i != tensor.rank_; i++) {
     tensor.dimensions_[i] = description.pDimensions[i];
-    tensor.dataSize_ *= static_cast<uint64_t>(description.pDimensions[i]);
+    tensor.dataSize_ *= (uint64_t)description.pDimensions[i];
   }
   if (description.tiling == VK_TENSOR_TILING_LINEAR_ARM) {
     if (description.pStrides) {
@@ -10456,7 +10565,7 @@ lvk::TensorHandle lvk::VulkanContext::createTensor(const VkTensorDescriptionARM&
         tensor.strides_[i] = description.pStrides[i];
       }
     } else {
-      tensor.strides_[tensor.rank_ - 1] = static_cast<int64_t>(tensor.elementSize_);
+      tensor.strides_[tensor.rank_ - 1] = (int64_t)tensor.elementSize_;
       for (uint32_t i = tensor.rank_ - 1; i > 0; i--) {
         tensor.strides_[i - 1] = tensor.strides_[i] * tensor.dimensions_[i];
       }
@@ -10620,7 +10729,7 @@ lvk::TensorHandle lvk::VulkanContext::createTensor(const VkTensorDescriptionARM&
     if (!hasMLEmulationLayer_) {
       char viewName[256] = {0};
       if (debugName && *debugName) {
-        (void)std::snprintf(viewName, sizeof(viewName) - 1, "Tensor View: %s", debugName);
+        (void)snprintf(viewName, sizeof(viewName) - 1, "Tensor View: %s", debugName);
       }
       VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_TENSOR_VIEW_ARM, (uint64_t)tensor.vkTensorView_, viewName));
     }
@@ -10696,9 +10805,8 @@ lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorTextureAliasing(T
   if (desc.rank == 4) {
     const uint32_t elementSize = lvk::getBytesPerPixel(lvk::formatToVkFormat(desc.format));
     const uint32_t numComponents = elementSize ? lvk::getBytesPerPixel(img->vkImageFormat_) / elementSize : 0;
-    const bool isMatching = desc.dimensions[0] == 1 && desc.dimensions[1] == static_cast<int64_t>(img->vkExtent_.height) &&
-                            desc.dimensions[2] == static_cast<int64_t>(img->vkExtent_.width) &&
-                            desc.dimensions[3] == static_cast<int64_t>(numComponents);
+    const bool isMatching = desc.dimensions[0] == 1 && desc.dimensions[1] == (int64_t)img->vkExtent_.height &&
+                            desc.dimensions[2] == (int64_t)img->vkExtent_.width && desc.dimensions[3] == (int64_t)numComponents;
     if (!LVK_VERIFY(isMatching)) {
       Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "The texture size and format do not match the [1, H, W, C] tensor");
       return {};
@@ -10727,7 +10835,7 @@ lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorImpl(const Tensor
   }
   for (uint32_t i = 0; i != desc.rank; i++) {
     LVK_ASSERT_MSG(desc.dimensions[i] > 0, "Tensor dimensions must be positive");
-    if (!LVK_VERIFY(static_cast<uint64_t>(desc.dimensions[i]) <= vkTensorProperties_.maxPerDimensionTensorElements)) {
+    if (!LVK_VERIFY((uint64_t)desc.dimensions[i] <= vkTensorProperties_.maxPerDimensionTensorElements)) {
       Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor dimension exceeds maxPerDimensionTensorElements");
       return {};
     }
@@ -10777,8 +10885,7 @@ lvk::Holder<lvk::TensorHandle> lvk::VulkanContext::createTensorImpl(const Tensor
       return {};
     }
   }
-  const uint64_t tensorSize = hasCustomStrides ? static_cast<uint64_t>(desc.strides[0]) * static_cast<uint64_t>(desc.dimensions[0])
-                                               : getTensorDataSize(desc);
+  const uint64_t tensorSize = hasCustomStrides ? (uint64_t)desc.strides[0] * (uint64_t)desc.dimensions[0] : getTensorDataSize(desc);
   if (!LVK_VERIFY(tensorSize <= vkTensorProperties_.maxTensorSize)) {
     Result::setResult(outResult, Result::Code::ArgumentOutOfRange, "Tensor exceeds maxTensorSize");
     return {};
@@ -11042,7 +11149,7 @@ lvk::TensorDesc lvk::VulkanContext::getTensorDesc(lvk::TensorHandle handle) cons
 
 VkDescriptorSet lvk::VulkanContext::getTensorDescriptorSet(DataGraphPipelineState& state, const ldr::Span<const TensorHandle>& tensors) {
   // createDataGraphPipeline() limits the number of tensors to LVK_MAX_DATA_GRAPH_TENSORS
-  const uint32_t numTensors = static_cast<uint32_t>(state.tensorDescs_.size());
+  const uint32_t numTensors = (uint32_t)state.tensorDescs_.size();
 
   LVK_ASSERT(tensors.size() == numTensors);
 
@@ -11055,7 +11162,7 @@ VkDescriptorSet lvk::VulkanContext::getTensorDescriptorSet(DataGraphPipelineStat
   if (!LVK_VERIFY(state.tensorSets_.size() < LVK_MAX_DATA_GRAPH_TENSOR_SETS)) {
     LLOGW("Data graph `%s`: dispatched with more than %u different sets of tensors (see LVK_MAX_DATA_GRAPH_TENSOR_SETS)\n",
           state.debugName_,
-          static_cast<uint32_t>(LVK_MAX_DATA_GRAPH_TENSOR_SETS));
+          (uint32_t)LVK_MAX_DATA_GRAPH_TENSOR_SETS);
     return VK_NULL_HANDLE;
   }
 
@@ -11194,7 +11301,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
       hasCustomStrides = hasCustomStrides || d.strides[i];
     }
     if (d.tiling == TensorTiling_Linear && !hasCustomStrides) {
-      d.strides[d.rank - 1] = static_cast<int64_t>(getTensorDataSize(TensorDesc{.format = d.format, .rank = 1, .dimensions = {1}}));
+      d.strides[d.rank - 1] = (int64_t)getTensorDataSize(TensorDesc{.format = d.format, .rank = 1, .dimensions = {1}});
       for (uint32_t i = d.rank - 1; i != 0; i--) {
         d.strides[i - 1] = d.strides[i] * d.dimensions[i];
       }
@@ -11262,7 +11369,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
     const bool rankMatches = !resRank || resRank == tensorDesc.rank;
     bool shapeMatches = !resShaped || resRank == tensorDesc.rank;
     for (uint32_t d = 0; resShaped && shapeMatches && d < resRank; d++) {
-      shapeMatches = tensor.dims[d] == ~0u || static_cast<int64_t>(tensor.dims[d]) == tensorDesc.dimensions[d];
+      shapeMatches = tensor.dims[d] == ~0u || (int64_t)tensor.dims[d] == tensorDesc.dimensions[d];
     }
     if (!LVK_VERIFY(isFloat == resIsFloat && elementBits == resElementBits && rankMatches && shapeMatches)) {
       std::string shape;
@@ -11292,7 +11399,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
     const VkDescriptorSetLayoutCreateInfo dslci = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
         .flags = 0,
-        .bindingCount = static_cast<uint32_t>(bindings.size()),
+        .bindingCount = (uint32_t)bindings.size(),
         .pBindings = bindings.data(),
     };
     if (vkCreateDescriptorSetLayout(vkDevice_, &dslci, nullptr, &state.dsl_) != VK_SUCCESS) {
@@ -11360,7 +11467,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
         .module = VK_NULL_HANDLE,
         .pName = graph->name,
         .pSpecializationInfo = nullptr,
-        .constantCount = static_cast<uint32_t>(constants.size()),
+        .constantCount = (uint32_t)constants.size(),
         .pConstants = constants.data(),
     };
     const VkDataGraphPipelineCreateInfoARM ci = {
@@ -11368,7 +11475,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
         .pNext = &smci,
         .flags = 0,
         .layout = state.pipelineLayout_,
-        .resourceInfoCount = static_cast<uint32_t>(resourceInfos.size()),
+        .resourceInfoCount = (uint32_t)resourceInfos.size(),
         .pResourceInfos = resourceInfos.data(),
     };
     const VkResult pipelineResult =
@@ -11459,7 +11566,7 @@ lvk::Holder<lvk::DataGraphPipelineHandle> lvk::VulkanContext::createDataGraphPip
 
   {
     const VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_TENSOR_ARM,
-                                           LVK_MAX_DATA_GRAPH_TENSOR_SETS * std::max(1u, static_cast<uint32_t>(state.tensorDescs_.size()))};
+                                           LVK_MAX_DATA_GRAPH_TENSOR_SETS * std::max(1u, (uint32_t)state.tensorDescs_.size())};
     const VkDescriptorPoolCreateInfo dpci = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .flags = 0,
@@ -11551,7 +11658,7 @@ void lvk::CommandBuffer::tensorBarriers(const ldr::Span<TensorHandle>& tensors,
 
   const VkTensorDependencyInfoARM tensorDependencyInfo = {
       .sType = VK_STRUCTURE_TYPE_TENSOR_DEPENDENCY_INFO_ARM,
-      .tensorMemoryBarrierCount = static_cast<uint32_t>(barriers.size()),
+      .tensorMemoryBarrierCount = (uint32_t)barriers.size(),
       .pTensorMemoryBarriers = barriers.data(),
   };
   // tensor barriers do not cover accesses to the same memory through an aliased buffer
@@ -11592,7 +11699,7 @@ void lvk::CommandBuffer::cmdCopyTensor(TensorHandle src, TensorHandle dst) {
     if (!LVK_VERIFY(srcTensor->dimensions_[i] == dstTensor->dimensions_[i])) {
       return;
     }
-    extent[i] = static_cast<uint64_t>(srcTensor->dimensions_[i]);
+    extent[i] = (uint64_t)srcTensor->dimensions_[i];
   }
 
   tensorBarriers({src, dst}, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT);

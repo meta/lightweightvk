@@ -1395,8 +1395,6 @@ bool enableFiltering_ = false;
 
 uint32_t frameId = 0;
 
-namespace {
-
 struct UniformsPerFrame {
   mat4 proj;
   mat4 view;
@@ -1406,8 +1404,6 @@ struct UniformsPerObject {
   mat4 model;
   mat4 normal;
 };
-
-} // namespace
 
 // split into chunks whose scratch buffers fit into maxStorageBufferRange; `instanceCustomIndex` is the first triangle of each chunk
 void createBLAS(const char* debugName,
@@ -1429,12 +1425,11 @@ void createBLAS(const char* debugName,
   lvk::AccelStructDesc blasDesc{
       .type = lvk::AccelStructType_BLAS,
       .geometryType = lvk::AccelStructGeomType_Triangles,
-      .geometryFlags = static_cast<uint8_t>(opaque ? lvk::AccelStructGeometryFlagBits_Opaque : 0), // non-opaque: ray queries do alpha
-                                                                                                   // testing
+      .geometryFlags = uint8_t(opaque ? lvk::AccelStructGeometryFlagBits_Opaque : 0), // non-opaque: ray queries do alpha testing
       .vertexFormat = lvk::VertexFormat_Float3,
       .vertexBuffer = res.vb0_,
       .vertexStride = sizeof(VertexData),
-      .numVertices = static_cast<uint32_t>(vertexData_.size()),
+      .numVertices = (uint32_t)vertexData_.size(),
       .indexFormat = lvk::IndexFormat_UI32,
       .indexBuffer = indexBuffer,
       .transformBuffer = transformBuffer,
@@ -1451,7 +1446,7 @@ void createBLAS(const char* debugName,
         blasSizes.accelerationStructureSize);
   // the scratch buffer is a storage buffer (VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03674)
   const uint32_t maxStorageBufferSize = ctx_->getMaxStorageBufferRange();
-  const uint32_t requiredBlasCount = 1 + static_cast<uint32_t>(blasSizes.buildScratchSize / maxStorageBufferSize);
+  const uint32_t requiredBlasCount = 1 + uint32_t(blasSizes.buildScratchSize / maxStorageBufferSize);
   const uint32_t primitiveCount = (numTriangles + requiredBlasCount - 1) / requiredBlasCount;
 
   LLOGL("maxStorageBufferSize = %u bytes\nNumber of BLAS = %u\n", maxStorageBufferSize, requiredBlasCount);
@@ -1465,7 +1460,7 @@ void createBLAS(const char* debugName,
     blasDesc.micromapIndexOffset = i * sizeof(int32_t);
     res.BLAS.emplace_back(ctx_->createAccelerationStructure(blasDesc));
     outInstances.emplace_back(lvk::AccelStructInstance{
-        .transform = reinterpret_cast<const lvk::mat3x4&>(transform),
+        .transform = (const lvk::mat3x4&)transform,
         .instanceCustomIndex = i,
         .mask = 0xff,
         .instanceShaderBindingTableRecordOffset = 0,
@@ -1489,7 +1484,7 @@ void createBLAS(const char* debugName,
       .type = lvk::AccelStructType_TLAS,
       .geometryType = lvk::AccelStructGeomType_Instances,
       .instancesBuffer = instancesBuffer,
-      .buildRange = {.primitiveCount = static_cast<uint32_t>(instances.size())},
+      .buildRange = {.primitiveCount = (uint32_t)instances.size()},
       .buildFlags = lvk::AccelStructBuildFlagBits_PreferFastTrace,
       .debugName = debugName,
   });
@@ -1535,7 +1530,7 @@ bool initModel(VulkanApp& app) {
 
   // opacity is unknown until the textures are loaded
   std::vector<lvk::AccelStructInstance> instances;
-  createBLAS("BLAS", res.ib0_, static_cast<uint32_t>(indexData_.size()) / 3, false, {}, {}, instances);
+  createBLAS("BLAS", res.ib0_, (uint32_t)indexData_.size() / 3, false, {}, {}, instances);
   res.TLAS = createTLAS(instances, "TLAS");
 
   return true;
@@ -1574,7 +1569,7 @@ struct {
 
 // Merges the opacity micromap entries of all materials and splits triangles into opaque and alpha-tested ones
 void compactOpacity() {
-  const uint32_t numTriangles = static_cast<uint32_t>(indexData_.size()) / 3;
+  const uint32_t numTriangles = (uint32_t)indexData_.size() / 3;
 
   // per triangle: an index into `levels`/`offsets`, or `OpacityMicromapSpecialIndex_FullyOpaque` for materials without alpha
   std::vector<int32_t> ommIndices(numTriangles, lvk::OpacityMicromapSpecialIndex_FullyOpaque);
@@ -1586,8 +1581,8 @@ void compactOpacity() {
     if (mtl.indices.empty()) {
       continue; // fully opaque
     }
-    const int32_t firstEntry = static_cast<int32_t>(levels.size());
-    const uint32_t dataOffset = static_cast<uint32_t>(data.size());
+    const int32_t firstEntry = (int32_t)levels.size();
+    const uint32_t dataOffset = (uint32_t)data.size();
     levels.insert(levels.end(), mtl.levels.begin(), mtl.levels.end());
     data.insert(data.end(), mtl.data.begin(), mtl.data.end());
     for (uint32_t offset : mtl.offsets) {
@@ -1623,7 +1618,7 @@ void startBakingOpacity() {
 
   opacityBake_.startTime = glfwGetTime();
 
-  const uint32_t numTriangles = static_cast<uint32_t>(indexData_.size()) / 3;
+  const uint32_t numTriangles = (uint32_t)indexData_.size() / 3;
 
   std::unordered_map<uint32_t, lvk::Dimensions> textureDimensions; // by bindless index
   for (const std::pair<const std::string, lvk::Holder<lvk::TextureHandle>>& t : texturesCache_) {
@@ -1648,7 +1643,7 @@ void startBakingOpacity() {
     const uint32_t width = std::max(dim.width >> kOpacityMicromapTextureMip, 1u);
     const uint32_t height = std::max(dim.height >> kOpacityMicromapTextureMip, 1u);
     const uint32_t pitch = 4 * ((width + 3) / 4);
-    maxSize = std::max(maxSize, static_cast<size_t>(pitch) * height);
+    maxSize = std::max(maxSize, (size_t)pitch * height);
 
     materials.push_back({
         .triangles = std::move(trianglesPerMaterial[m]),
@@ -1666,7 +1661,7 @@ void startBakingOpacity() {
       .smComp = smComp,
       .debugName = "Pipeline: alpha readback",
   });
-  const size_t readbackSize = std::max(maxSize, static_cast<size_t>(64 * 1024 * 1024));
+  const size_t readbackSize = std::max(maxSize, size_t(64 * 1024 * 1024));
   lvk::Holder<lvk::BufferHandle> sbTexels = ctx_->createBuffer({
       .usage = lvk::BufferUsageBits_Storage,
       .storage = lvk::StorageType_HostVisible,
@@ -1680,7 +1675,7 @@ void startBakingOpacity() {
     buffer.cmdBindComputePipeline(pipeline);
     size_t end = first;
     size_t offset = 0;
-    for (; end != materials.size() && offset + static_cast<size_t>(materials[end].pitch) * materials[end].height <= readbackSize; end++) {
+    for (; end != materials.size() && offset + (size_t)materials[end].pitch * materials[end].height <= readbackSize; end++) {
       const MaterialOpacity& mtl = materials[end];
       const struct {
         uint64_t dst;
@@ -1697,13 +1692,13 @@ void startBakingOpacity() {
       };
       buffer.cmdPushConstants(pc);
       buffer.cmdDispatch({.width = (mtl.pitch / 4 + 15) / 16, .height = (mtl.height + 15) / 16});
-      offset += static_cast<size_t>(mtl.pitch) * mtl.height;
+      offset += (size_t)mtl.pitch * mtl.height;
     }
     ctx_->wait(ctx_->submit(buffer));
     ctx_->invalidateMappedMemory(sbTexels, 0, offset);
     const uint8_t* texels = ctx_->getMappedPtr(sbTexels);
     for (; first != end; first++) {
-      const size_t size = static_cast<size_t>(materials[first].pitch) * materials[first].height;
+      const size_t size = (size_t)materials[first].pitch * materials[first].height;
       materials[first].texels.assign(texels, texels + size);
       texels += size;
     }
@@ -1716,7 +1711,7 @@ void startBakingOpacity() {
       opacityBake_.uvs[v] = glm::unpackHalf2x16(vertexData_[v].uv);
     }
   });
-  tf::Task rasterize = opacityBake_.taskflow.for_each_index(size_t{0}, materials.size(), size_t{1}, [](size_t i) {
+  tf::Task rasterize = opacityBake_.taskflow.for_each_index(size_t(0), materials.size(), size_t(1), [](size_t i) {
     MaterialOpacity& mtl = opacityBake_.materials[i];
     // skip fully opaque textures (meshoptimizer treats alpha > 0.5 as opaque)
     if (*std::min_element(mtl.texels.begin(), mtl.texels.end()) > 128) {
@@ -1727,7 +1722,7 @@ void startBakingOpacity() {
     const size_t numTriangles = mtl.triangles.size();
     std::vector<uint32_t> indices(3 * numTriangles);
     for (size_t t = 0; t != numTriangles; t++) {
-      std::memcpy(&indices[3 * t], &indexData_[3 * mtl.triangles[t]], 3 * sizeof(uint32_t));
+      memcpy(&indices[3 * t], &indexData_[3 * mtl.triangles[t]], 3 * sizeof(uint32_t));
     }
     std::vector<uint32_t> sources(numTriangles);
     mtl.levels.resize(numTriangles);
@@ -1747,7 +1742,7 @@ void startBakingOpacity() {
     mtl.levels.resize(numEntries);
     mtl.offsets.resize(numEntries);
     for (size_t e = 0; e != numEntries; e++) {
-      mtl.offsets[e] = static_cast<uint32_t>(mtl.data.size());
+      mtl.offsets[e] = (uint32_t)mtl.data.size();
       mtl.data.resize(mtl.data.size() + meshopt_opacityMapEntrySize(mtl.levels[e], 4));
     }
     for (size_t e = 0; e != numEntries; e++) {
@@ -1784,8 +1779,8 @@ void finishBakingOpacity() {
   const std::vector<uint32_t>& alphaTestedIndices = opacityBake_.alphaTestedIndices;
   const std::vector<int32_t>& alphaTestedOpacityMicromapIndices = opacityBake_.alphaTestedOpacityMicromapIndices;
 
-  const uint32_t numOpaque = static_cast<uint32_t>(opaqueIndices.size()) / 3;
-  const uint32_t numAlphaTested = static_cast<uint32_t>(alphaTestedIndices.size()) / 3;
+  const uint32_t numOpaque = (uint32_t)opaqueIndices.size() / 3;
+  const uint32_t numAlphaTested = (uint32_t)alphaTestedIndices.size() / 3;
   const size_t dataSize = numEntries ? offsets[numEntries - 1] + meshopt_opacityMapEntrySize(levels[numEntries - 1], 4) : 0;
 
   if (supportsOpacityMicromaps_ && numEntries) {
@@ -1799,7 +1794,7 @@ void finishBakingOpacity() {
       usageCounts[levels[e]].count++;
     }
     for (size_t level = 0; level != usageCounts.size(); level++) {
-      usageCounts[level].subdivisionLevel = static_cast<uint32_t>(level);
+      usageCounts[level].subdivisionLevel = (uint32_t)level;
     }
     std::erase_if(usageCounts, [](const lvk::OpacityMicromapUsage& u) { return u.count == 0; });
 
@@ -1822,7 +1817,7 @@ void finishBakingOpacity() {
         .micromapData = sbData,
         .micromapTriangles = sbTriangles,
         .micromapUsageCounts = usageCounts.data(),
-        .micromapNumUsageCounts = static_cast<uint32_t>(usageCounts.size()),
+        .micromapNumUsageCounts = (uint32_t)usageCounts.size(),
         .buildFlags = lvk::AccelStructBuildFlagBits_PreferFastTrace,
         .debugName = "Opacity micromap",
     });
@@ -1879,10 +1874,10 @@ void finishBakingOpacity() {
   }
 
   LLOGL("Opacity baked in %u ms: %u opaque triangles, %u alpha-tested triangles, %u opacity micromap entries (%zu bytes)\n",
-        static_cast<uint32_t>(1000.0 * (glfwGetTime() - opacityBake_.startTime)),
+        (uint32_t)(1000.0 * (glfwGetTime() - opacityBake_.startTime)),
         numOpaque,
         numAlphaTested,
-        static_cast<uint32_t>(numEntries),
+        (uint32_t)numEntries,
         dataSize);
 
   // release the CPU-side data
@@ -2104,7 +2099,7 @@ VULKAN_APP_MAIN {
       .normal = glm::transpose(glm::inverse(modelMatrix)),
   };
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     LVK_PROFILER_FUNCTION();
 
     bool resetHashMap = false;
@@ -2140,7 +2135,7 @@ VULKAN_APP_MAIN {
 
     buffer.cmdUpdateBuffer(res.ubPerFrame_,
                            UniformsPerFrame{
-                               .proj = glm::perspective(static_cast<float>(45.0f * (M_PI / 180.0f)), views[0].aspectRatio, 0.5f, 500.0f),
+                               .proj = glm::perspective(float(45.0f * (M_PI / 180.0f)), views[0].aspectRatio, 0.5f, 500.0f),
                                .view = app.camera_.getViewMatrix(),
                            });
     buffer.cmdUpdateBuffer(res.ubPerObject_, 0, sizeof(perObject), &perObject);
@@ -2214,7 +2209,7 @@ VULKAN_APP_MAIN {
           .hashSlot = ctx_->gpuAddress(res.sbHashSlot_),
           .sp = spatialHashPixelSize_,
           .smin = spatialHashMinCellSize_,
-          .maxSamples = static_cast<uint32_t>(spatialHashMaxSamples_),
+          .maxSamples = (uint32_t)spatialHashMaxSamples_,
           .hashMapSize = kHashMapSize,
           .resolutionY = views[0].viewport.height,
           .enableFiltering = enableFiltering_ ? 1 : 0,

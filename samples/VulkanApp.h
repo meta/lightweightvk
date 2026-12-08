@@ -41,7 +41,7 @@ double glfwGetTime();
 
 #if !defined(GLM_ENABLE_EXPERIMENTAL)
 #define GLM_ENABLE_EXPERIMENTAL
-#endif // GLM_ENABLE_EXPERIMENTAL
+#endif
 #include <glm/ext.hpp>
 #include <glm/glm.hpp>
 #include <shared/Camera.h>
@@ -73,15 +73,10 @@ using MouseButtonCallback = std::function<void(SDL_Window*, SDL_MouseButtonEvent
 using ScrollCallback = std::function<void(SDL_Window*, SDL_MouseWheelEvent*)>;
 #endif
 
-// NOLINTNEXTLINE(facebook-hte-GlobalContextUsingDeclarationInHeader)
 using glm::mat3;
-// NOLINTNEXTLINE(facebook-hte-GlobalContextUsingDeclarationInHeader)
 using glm::mat4;
-// NOLINTNEXTLINE(facebook-hte-GlobalContextUsingDeclarationInHeader)
 using glm::vec2;
-// NOLINTNEXTLINE(facebook-hte-GlobalContextUsingDeclarationInHeader)
 using glm::vec3;
-// NOLINTNEXTLINE(facebook-hte-GlobalContextUsingDeclarationInHeader)
 using glm::vec4;
 
 struct RenderView {
@@ -118,7 +113,6 @@ struct VulkanAppConfig {
 #endif // LVK_WITH_OPENXR
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class VulkanApp {
  public:
 #if defined(ANDROID)
@@ -182,6 +176,9 @@ class VulkanApp {
   bool imguiClearMouseNextFrame_ = false;
   std::unique_ptr<TarFileReader> tarReader_;
   std::string tarBasePath_;
+  std::string pipelineCacheFile_; // in the internal storage: the driver compiles a pipeline on the first run only
+  std::vector<uint8_t> pipelineCacheData_; // what the file holds
+  void savePipelineCache();
 #endif // ANDROID
   std::unique_ptr<lvk::IContext> ctx_;
   mutable lvk::Holder<lvk::TextureHandle> depthTexture_;

@@ -9,8 +9,7 @@
 
 #include "LVK.h"
 
-#include <cassert>
-#include <type_traits>
+#include <assert.h>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -70,7 +69,7 @@ struct TextureFormatProperties {
   TextureFormatProperties { .format = lvk::Format_##fmt, .bytesPerBlock = bpb, ##__VA_ARGS__ }
 // clang-format on
 
-constexpr TextureFormatProperties properties[] = {
+static constexpr TextureFormatProperties properties[] = {
     PROPS(Invalid, 1),
     PROPS(R_UN8, 1),
     PROPS(R_UI8, 1),
@@ -199,7 +198,6 @@ uint32_t lvk::getVertexFormatSize(lvk::VertexFormat format) {
     SIZE4(HalfFloat, uint16_t);
   case VertexFormat_Int_2_10_10_10_REV:
     return sizeof(uint32_t);
-  case VertexFormat_Invalid:
   default:
     assert(false);
     return 0;
@@ -218,8 +216,8 @@ uint32_t lvk::getTextureBytesPerLayer(uint32_t width, uint32_t height, lvk::Form
     return props.bytesPerBlock * levelWidth * levelHeight;
   }
 
-  const uint32_t blockWidth = std::max(static_cast<uint32_t>(props.blockWidth), 1u);
-  const uint32_t blockHeight = std::max(static_cast<uint32_t>(props.blockHeight), 1u);
+  const uint32_t blockWidth = std::max((uint32_t)props.blockWidth, 1u);
+  const uint32_t blockHeight = std::max((uint32_t)props.blockHeight, 1u);
   const uint32_t widthInBlocks = (levelWidth + blockWidth - 1) / blockWidth;
   const uint32_t heightInBlocks = (levelHeight + blockHeight - 1) / blockHeight;
   return widthInBlocks * heightInBlocks * props.bytesPerBlock;
@@ -228,7 +226,6 @@ uint32_t lvk::getTextureBytesPerLayer(uint32_t width, uint32_t height, lvk::Form
 uint32_t lvk::getTextureBytesPerPlane(uint32_t width, uint32_t height, lvk::Format format, uint32_t plane) {
   (void)LVK_VERIFY(plane < properties[format].numPlanes);
 
-  // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (format) {
   case Format_YUV_NV12:
     return width * height / (plane + 1);
@@ -324,7 +321,7 @@ uint64_t lvk::getTensorNumElements(const TensorDesc& desc) {
 
   uint64_t numElements = 1;
   for (uint32_t i = 0; i != desc.rank; i++) {
-    numElements *= static_cast<uint64_t>(desc.dimensions[i]);
+    numElements *= (uint64_t)desc.dimensions[i];
   }
   return numElements;
 }
@@ -537,10 +534,10 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
   std::unique_ptr<VulkanContext> ctx;
 
 #if defined(ANDROID)
-  ctx = std::make_unique<VulkanContext>(cfg, static_cast<void*>(window));
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)window);
 #elif defined(_WIN32)
 #if defined(LVK_WITH_GLFW)
-  ctx = std::make_unique<VulkanContext>(cfg, window ? static_cast<void*>(glfwGetWin32Window(window)) : nullptr);
+  ctx = std::make_unique<VulkanContext>(cfg, window ? (void*)glfwGetWin32Window(window) : nullptr);
 #elif defined(LVK_WITH_SDL3)
   SDL_PropertiesID props = SDL_GetWindowProperties(window);
   void* hwnd = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
@@ -548,10 +545,10 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
     LVK_ASSERT_MSG(false, "Failed to get Win32 window handle");
     return nullptr;
   }
-  ctx = std::make_unique<VulkanContext>(cfg, hwnd);
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)hwnd);
 #else
   // assume `window` is HWND
-  ctx = std::make_unique<VulkanContext>(cfg, static_cast<void*>(window));
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)window);
 #endif // LVK_WITH_GLFW/LVK_WITH_SDL3
 #elif defined(__linux__)
 #if defined(LVK_WITH_WAYLAND)
@@ -561,7 +558,7 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
     LVK_ASSERT_MSG(false, "Wayland window not found");
     return nullptr;
   }
-  ctx = std::make_unique<VulkanContext>(cfg, static_cast<void*>(waylandWindow), static_cast<void*>(glfwGetWaylandDisplay()));
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)waylandWindow, (void*)glfwGetWaylandDisplay());
 #elif defined(LVK_WITH_SDL3)
   SDL_PropertiesID props = SDL_GetWindowProperties(window);
   void* waylandSurface = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
@@ -570,14 +567,14 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
     LVK_ASSERT_MSG(false, "Failed to get Wayland window/display");
     return nullptr;
   }
-  ctx = std::make_unique<VulkanContext>(cfg, waylandSurface, waylandDisplay);
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)waylandSurface, (void*)waylandDisplay);
 #endif
 #else
 #if defined(LVK_WITH_GLFW_NULL)
   (void)window;
   ctx = std::make_unique<VulkanContext>(cfg, nullptr, nullptr);
 #elif defined(LVK_WITH_GLFW)
-  ctx = std::make_unique<VulkanContext>(cfg, reinterpret_cast<void*>(glfwGetX11Window(window)), static_cast<void*>(glfwGetX11Display()));
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)glfwGetX11Window(window), (void*)glfwGetX11Display());
 #elif defined(LVK_WITH_SDL3)
   SDL_PropertiesID props = SDL_GetWindowProperties(window);
   Sint64 x11Window = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
@@ -586,12 +583,12 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
     LVK_ASSERT_MSG(false, "Failed to get X11 window/display");
     return nullptr;
   }
-  ctx = std::make_unique<VulkanContext>(cfg, reinterpret_cast<void*>(x11Window), x11Display);
+  ctx = std::make_unique<VulkanContext>(cfg, (void*)x11Window, (void*)x11Display);
 #endif
 #endif
 #elif defined(__APPLE__)
 #if defined(LVK_WITH_GLFW)
-  void* nativeWindow = static_cast<void*>(glfwGetCocoaWindow(window));
+  void* nativeWindow = (void*)glfwGetCocoaWindow(window);
 #elif defined(LVK_WITH_SDL3)
   SDL_PropertiesID props = SDL_GetWindowProperties(window);
   void* nativeWindow = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
@@ -623,14 +620,14 @@ std::unique_ptr<lvk::IContext> lvk::createVulkanContextWithSwapchain(LVKwindow* 
         int index = 1;
         for (int type = HWDeviceType_Integrated; type <= HWDeviceType_Software; type++) {
           if (type != preferredDeviceType)
-            priority[index++] = static_cast<HWDeviceType>(type);
+            priority[index++] = (HWDeviceType)type;
         }
       }
       // search devices in priority order
       for (HWDeviceType type : priority) {
         for (uint32_t i = 0; i < numDevices; i++) {
           if (devices[i].type == type)
-            return static_cast<int>(i);
+            return (int)i;
         }
       }
       return 0;

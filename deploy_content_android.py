@@ -39,6 +39,10 @@ paths = [
         os.path.join(ROOT, "third-party", "deps", "src", "ktx-software", "tests", "srcimages", "Iron_Bars"),
         "deps/src/ktx-software/tests/srcimages/Iron_Bars",
     ),
+    (
+        os.path.join(ROOT, "third-party", "deps", "src", "neural-graphics-sdk", "sdk", "include", "FidelityFX", "gpu"),
+        "deps/src/neural-graphics-sdk/sdk/include/FidelityFX/gpu",
+    ),
 ]
 
 exclude_abs = {

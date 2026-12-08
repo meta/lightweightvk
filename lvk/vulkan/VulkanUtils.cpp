@@ -25,8 +25,6 @@
 #include <ldrutils/lutils/ScopeExit.h>
 #include <lvk/vulkan/VulkanClasses.h>
 
-// NOLINTBEGIN(clang-diagnostic-switch-enum)
-
 const char* lvk::getVulkanResultString(VkResult result) {
 #define RESULT_CASE(res) \
   case res:              \
@@ -359,7 +357,7 @@ VkFormat lvk::formatToVkFormat(lvk::Format format) {
     return VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM;
   }
 #if defined(_MSC_VER) || defined(__GNUC__)
-  LVK_ASSERT_MSG(false, "TextureFormat value not handled: %d", static_cast<int>(format));
+  LVK_ASSERT_MSG(false, "TextureFormat value not handled: %d", (int)format);
   return VK_FORMAT_UNDEFINED;
 #endif // _MSC_VER
 }
@@ -375,7 +373,7 @@ lvk::ColorSpace lvk::vkColorSpaceToColorSpace(VkColorSpaceKHR colorSpace) {
   case VK_COLOR_SPACE_BT709_LINEAR_EXT:
     return ColorSpace_BT709_LINEAR;
   default:
-    LVK_ASSERT_MSG(false, "Unsupported color space %u", static_cast<uint32_t>(colorSpace));
+    LVK_ASSERT_MSG(false, "Unsupported color space %u", (uint32_t)colorSpace);
     return ColorSpace_SRGB_NONLINEAR;
   }
 }
@@ -534,7 +532,7 @@ lvk::Format lvk::vkFormatToFormat(VkFormat format) {
     return Format_YUV_420p;
   default:;
   }
-  LVK_ASSERT_MSG(false, "VkFormat value not handled: %d", static_cast<int>(format));
+  LVK_ASSERT_MSG(false, "VkFormat value not handled: %d", (int)format);
   return Format_Invalid;
 }
 
@@ -684,77 +682,77 @@ glslang_resource_t lvk::getGlslangResource(const VkPhysicalDeviceLimits& limits,
     const VkSampleCountFlags counts = limits.framebufferColorSampleCounts & limits.framebufferDepthSampleCounts;
     for (VkSampleCountFlags bit = VK_SAMPLE_COUNT_64_BIT; bit; bit >>= 1) {
       if (counts & bit)
-        return static_cast<int>(bit);
+        return (int)bit;
     }
     return 1;
   };
 
   const glslang_resource_t resource = {
       .max_lights = 32, // legacy OpenGL compatibility profile, no Vulkan equivalent
-      .max_clip_planes = static_cast<int>(limits.maxClipDistances),
-      .max_texture_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_texture_coords = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_vertex_attribs = static_cast<int>(limits.maxVertexInputAttributes),
-      .max_vertex_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_varying_floats = static_cast<int>(std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents)),
-      .max_vertex_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_combined_texture_image_units = static_cast<int>(limits.maxDescriptorSetSampledImages),
-      .max_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_fragment_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_draw_buffers = static_cast<int>(limits.maxColorAttachments),
-      .max_vertex_uniform_vectors = static_cast<int>(limits.maxUniformBufferRange) / 16,
-      .max_varying_vectors = static_cast<int>(std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents)) / 4,
-      .max_fragment_uniform_vectors = static_cast<int>(limits.maxUniformBufferRange) / 16,
-      .max_vertex_output_vectors = static_cast<int>(limits.maxVertexOutputComponents) / 4,
-      .max_fragment_input_vectors = static_cast<int>(limits.maxFragmentInputComponents) / 4,
+      .max_clip_planes = (int)limits.maxClipDistances,
+      .max_texture_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_texture_coords = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_vertex_attribs = (int)limits.maxVertexInputAttributes,
+      .max_vertex_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_varying_floats = (int)std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents),
+      .max_vertex_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_combined_texture_image_units = (int)limits.maxDescriptorSetSampledImages,
+      .max_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_fragment_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_draw_buffers = (int)limits.maxColorAttachments,
+      .max_vertex_uniform_vectors = (int)limits.maxUniformBufferRange / 16,
+      .max_varying_vectors = (int)std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents) / 4,
+      .max_fragment_uniform_vectors = (int)limits.maxUniformBufferRange / 16,
+      .max_vertex_output_vectors = (int)limits.maxVertexOutputComponents / 4,
+      .max_fragment_input_vectors = (int)limits.maxFragmentInputComponents / 4,
       .min_program_texel_offset = limits.minTexelOffset,
-      .max_program_texel_offset = static_cast<int>(limits.maxTexelOffset),
-      .max_clip_distances = static_cast<int>(limits.maxClipDistances),
-      .max_compute_work_group_count_x = static_cast<int>(limits.maxComputeWorkGroupCount[0]),
-      .max_compute_work_group_count_y = static_cast<int>(limits.maxComputeWorkGroupCount[1]),
-      .max_compute_work_group_count_z = static_cast<int>(limits.maxComputeWorkGroupCount[2]),
-      .max_compute_work_group_size_x = static_cast<int>(limits.maxComputeWorkGroupSize[0]),
-      .max_compute_work_group_size_y = static_cast<int>(limits.maxComputeWorkGroupSize[1]),
-      .max_compute_work_group_size_z = static_cast<int>(limits.maxComputeWorkGroupSize[2]),
-      .max_compute_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_compute_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_compute_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
+      .max_program_texel_offset = (int)limits.maxTexelOffset,
+      .max_clip_distances = (int)limits.maxClipDistances,
+      .max_compute_work_group_count_x = (int)limits.maxComputeWorkGroupCount[0],
+      .max_compute_work_group_count_y = (int)limits.maxComputeWorkGroupCount[1],
+      .max_compute_work_group_count_z = (int)limits.maxComputeWorkGroupCount[2],
+      .max_compute_work_group_size_x = (int)limits.maxComputeWorkGroupSize[0],
+      .max_compute_work_group_size_y = (int)limits.maxComputeWorkGroupSize[1],
+      .max_compute_work_group_size_z = (int)limits.maxComputeWorkGroupSize[2],
+      .max_compute_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_compute_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_compute_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
       // atomic counters are an OpenGL-only feature, no Vulkan equivalent
       .max_compute_atomic_counters = 8,
       .max_compute_atomic_counter_buffers = 1,
-      .max_varying_components = static_cast<int>(std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents)),
-      .max_vertex_output_components = static_cast<int>(limits.maxVertexOutputComponents),
-      .max_geometry_input_components = static_cast<int>(limits.maxGeometryInputComponents),
-      .max_geometry_output_components = static_cast<int>(limits.maxGeometryOutputComponents),
-      .max_fragment_input_components = static_cast<int>(limits.maxFragmentInputComponents),
-      .max_image_units = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_combined_image_units_and_fragment_outputs = static_cast<int>(limits.maxFragmentCombinedOutputResources),
-      .max_combined_shader_output_resources = static_cast<int>(limits.maxFragmentCombinedOutputResources),
+      .max_varying_components = (int)std::min(limits.maxVertexOutputComponents, limits.maxFragmentInputComponents),
+      .max_vertex_output_components = (int)limits.maxVertexOutputComponents,
+      .max_geometry_input_components = (int)limits.maxGeometryInputComponents,
+      .max_geometry_output_components = (int)limits.maxGeometryOutputComponents,
+      .max_fragment_input_components = (int)limits.maxFragmentInputComponents,
+      .max_image_units = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_combined_image_units_and_fragment_outputs = (int)limits.maxFragmentCombinedOutputResources,
+      .max_combined_shader_output_resources = (int)limits.maxFragmentCombinedOutputResources,
       .max_image_samples = 0, // multisampled storage images, no Vulkan equivalent
-      .max_vertex_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_tess_control_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_tess_evaluation_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_geometry_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_fragment_image_uniforms = static_cast<int>(limits.maxPerStageDescriptorStorageImages),
-      .max_combined_image_uniforms = static_cast<int>(limits.maxDescriptorSetStorageImages),
-      .max_geometry_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_geometry_output_vertices = static_cast<int>(limits.maxGeometryOutputVertices),
-      .max_geometry_total_output_components = static_cast<int>(limits.maxGeometryTotalOutputComponents),
-      .max_geometry_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_geometry_varying_components = static_cast<int>(limits.maxGeometryInputComponents),
-      .max_tess_control_input_components = static_cast<int>(limits.maxTessellationControlPerVertexInputComponents),
-      .max_tess_control_output_components = static_cast<int>(limits.maxTessellationControlPerVertexOutputComponents),
-      .max_tess_control_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_tess_control_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_tess_control_total_output_components = static_cast<int>(limits.maxTessellationControlTotalOutputComponents),
-      .max_tess_evaluation_input_components = static_cast<int>(limits.maxTessellationEvaluationInputComponents),
-      .max_tess_evaluation_output_components = static_cast<int>(limits.maxTessellationEvaluationOutputComponents),
-      .max_tess_evaluation_texture_image_units = static_cast<int>(limits.maxPerStageDescriptorSampledImages),
-      .max_tess_evaluation_uniform_components = static_cast<int>(limits.maxUniformBufferRange) / 4,
-      .max_tess_patch_components = static_cast<int>(limits.maxTessellationControlPerPatchOutputComponents),
-      .max_patch_vertices = static_cast<int>(limits.maxTessellationPatchSize),
-      .max_tess_gen_level = static_cast<int>(limits.maxTessellationGenerationLevel),
-      .max_viewports = static_cast<int>(limits.maxViewports),
+      .max_vertex_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_tess_control_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_tess_evaluation_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_geometry_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_fragment_image_uniforms = (int)limits.maxPerStageDescriptorStorageImages,
+      .max_combined_image_uniforms = (int)limits.maxDescriptorSetStorageImages,
+      .max_geometry_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_geometry_output_vertices = (int)limits.maxGeometryOutputVertices,
+      .max_geometry_total_output_components = (int)limits.maxGeometryTotalOutputComponents,
+      .max_geometry_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_geometry_varying_components = (int)limits.maxGeometryInputComponents,
+      .max_tess_control_input_components = (int)limits.maxTessellationControlPerVertexInputComponents,
+      .max_tess_control_output_components = (int)limits.maxTessellationControlPerVertexOutputComponents,
+      .max_tess_control_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_tess_control_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_tess_control_total_output_components = (int)limits.maxTessellationControlTotalOutputComponents,
+      .max_tess_evaluation_input_components = (int)limits.maxTessellationEvaluationInputComponents,
+      .max_tess_evaluation_output_components = (int)limits.maxTessellationEvaluationOutputComponents,
+      .max_tess_evaluation_texture_image_units = (int)limits.maxPerStageDescriptorSampledImages,
+      .max_tess_evaluation_uniform_components = (int)limits.maxUniformBufferRange / 4,
+      .max_tess_patch_components = (int)limits.maxTessellationControlPerPatchOutputComponents,
+      .max_patch_vertices = (int)limits.maxTessellationPatchSize,
+      .max_tess_gen_level = (int)limits.maxTessellationGenerationLevel,
+      .max_viewports = (int)limits.maxViewports,
       .max_vertex_atomic_counters = 0,
       .max_tess_control_atomic_counters = 0,
       .max_tess_evaluation_atomic_counters = 0,
@@ -772,8 +770,8 @@ glslang_resource_t lvk::getGlslangResource(const VkPhysicalDeviceLimits& limits,
       // `VK_EXT_transform_feedback` is not enabled by LVK, no properties to query
       .max_transform_feedback_buffers = 4,
       .max_transform_feedback_interleaved_components = 64,
-      .max_cull_distances = static_cast<int>(limits.maxCullDistances),
-      .max_combined_clip_and_cull_distances = static_cast<int>(limits.maxCombinedClipAndCullDistances),
+      .max_cull_distances = (int)limits.maxCullDistances,
+      .max_combined_clip_and_cull_distances = (int)limits.maxCombinedClipAndCullDistances,
       .max_samples = getMaxSampleCount(),
       // `VK_NV_mesh_shader` is not enabled by LVK, no properties to query
       .max_mesh_output_vertices_nv = 256,
@@ -785,16 +783,16 @@ glslang_resource_t lvk::getGlslangResource(const VkPhysicalDeviceLimits& limits,
       .max_task_work_group_size_y_nv = 32,
       .max_task_work_group_size_z_nv = 32,
       .max_mesh_view_count_nv = 4,
-      .max_mesh_output_vertices_ext = static_cast<int>(mesh.maxMeshOutputVertices),
-      .max_mesh_output_primitives_ext = static_cast<int>(mesh.maxMeshOutputPrimitives),
-      .max_mesh_work_group_size_x_ext = static_cast<int>(mesh.maxMeshWorkGroupSize[0]),
-      .max_mesh_work_group_size_y_ext = static_cast<int>(mesh.maxMeshWorkGroupSize[1]),
-      .max_mesh_work_group_size_z_ext = static_cast<int>(mesh.maxMeshWorkGroupSize[2]),
-      .max_task_work_group_size_x_ext = static_cast<int>(mesh.maxTaskWorkGroupSize[0]),
-      .max_task_work_group_size_y_ext = static_cast<int>(mesh.maxTaskWorkGroupSize[1]),
-      .max_task_work_group_size_z_ext = static_cast<int>(mesh.maxTaskWorkGroupSize[2]),
-      .max_mesh_view_count_ext = static_cast<int>(mesh.maxMeshMultiviewViewCount),
-      .maxDualSourceDrawBuffersEXT = static_cast<int>(limits.maxFragmentDualSrcAttachments),
+      .max_mesh_output_vertices_ext = (int)mesh.maxMeshOutputVertices,
+      .max_mesh_output_primitives_ext = (int)mesh.maxMeshOutputPrimitives,
+      .max_mesh_work_group_size_x_ext = (int)mesh.maxMeshWorkGroupSize[0],
+      .max_mesh_work_group_size_y_ext = (int)mesh.maxMeshWorkGroupSize[1],
+      .max_mesh_work_group_size_z_ext = (int)mesh.maxMeshWorkGroupSize[2],
+      .max_task_work_group_size_x_ext = (int)mesh.maxTaskWorkGroupSize[0],
+      .max_task_work_group_size_y_ext = (int)mesh.maxTaskWorkGroupSize[1],
+      .max_task_work_group_size_z_ext = (int)mesh.maxTaskWorkGroupSize[2],
+      .max_mesh_view_count_ext = (int)mesh.maxMeshMultiviewViewCount,
+      .maxDualSourceDrawBuffersEXT = (int)limits.maxFragmentDualSrcAttachments,
       .limits =
           {
               .non_inductive_for_loops = true,
@@ -821,7 +819,7 @@ VkFilter samplerFilterToVkFilter(lvk::SamplerFilter filter) {
   case lvk::SamplerFilter_Linear:
     return VK_FILTER_LINEAR;
   }
-  LVK_ASSERT_MSG(false, "SamplerFilter value not handled: %d", static_cast<int>(filter));
+  LVK_ASSERT_MSG(false, "SamplerFilter value not handled: %d", (int)filter);
   return VK_FILTER_LINEAR;
 }
 
@@ -833,7 +831,7 @@ VkSamplerMipmapMode samplerMipMapToVkSamplerMipmapMode(lvk::SamplerMip filter) {
   case lvk::SamplerMip_Linear:
     return VK_SAMPLER_MIPMAP_MODE_LINEAR;
   }
-  LVK_ASSERT_MSG(false, "SamplerMipMap value not handled: %d", static_cast<int>(filter));
+  LVK_ASSERT_MSG(false, "SamplerMipMap value not handled: %d", (int)filter);
   return VK_SAMPLER_MIPMAP_MODE_NEAREST;
 }
 
@@ -850,7 +848,7 @@ VkSamplerAddressMode samplerWrapModeToVkSamplerAddressMode(lvk::SamplerWrap mode
   case lvk::SamplerWrap_MirrorClampToEdge:
     return VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE;
   }
-  LVK_ASSERT_MSG(false, "SamplerWrapMode value not handled: %d", static_cast<int>(mode));
+  LVK_ASSERT_MSG(false, "SamplerWrapMode value not handled: %d", (int)mode);
   return VK_SAMPLER_ADDRESS_MODE_REPEAT;
 }
 
@@ -859,8 +857,8 @@ VkSamplerAddressMode samplerWrapModeToVkSamplerAddressMode(lvk::SamplerWrap mode
 VkSamplerCreateInfo lvk::samplerStateDescToVkSamplerCreateInfo(const lvk::SamplerStateDesc& desc, const VkPhysicalDeviceLimits& limits) {
   LVK_ASSERT_MSG(desc.mipLodMax >= desc.mipLodMin,
                  "mipLodMax (%d) must be greater than or equal to mipLodMin (%d)",
-                 static_cast<int>(desc.mipLodMax),
-                 static_cast<int>(desc.mipLodMin));
+                 (int)desc.mipLodMax,
+                 (int)desc.mipLodMin);
 
   VkSamplerCreateInfo ci = {
       .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -877,8 +875,8 @@ VkSamplerCreateInfo lvk::samplerStateDescToVkSamplerCreateInfo(const lvk::Sample
       .maxAnisotropy = 0.0f,
       .compareEnable = desc.depthCompareEnabled ? VK_TRUE : VK_FALSE,
       .compareOp = desc.depthCompareEnabled ? lvk::compareOpToVkCompareOp(desc.depthCompareOp) : VK_COMPARE_OP_ALWAYS,
-      .minLod = static_cast<float>(desc.mipLodMin),
-      .maxLod = desc.mipMap == lvk::SamplerMip_Disabled ? static_cast<float>(desc.mipLodMin) : static_cast<float>(desc.mipLodMax),
+      .minLod = float(desc.mipLodMin),
+      .maxLod = desc.mipMap == lvk::SamplerMip_Disabled ? float(desc.mipLodMin) : float(desc.mipLodMax),
       .borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,
       .unnormalizedCoordinates = VK_FALSE,
   };
@@ -894,15 +892,13 @@ VkSamplerCreateInfo lvk::samplerStateDescToVkSamplerCreateInfo(const lvk::Sample
           "%.0f",
           static_cast<double>(limits.maxSamplerAnisotropy));
     }
-    ci.maxAnisotropy = std::min(static_cast<float>(limits.maxSamplerAnisotropy), static_cast<float>(desc.maxAnisotropic));
+    ci.maxAnisotropy = std::min((float)limits.maxSamplerAnisotropy, (float)desc.maxAnisotropic);
   }
 
   return ci;
 }
 
-namespace {
-
-glslang_stage_t getGLSLangShaderStage(lvk::ShaderStage stage) {
+static glslang_stage_t getGLSLangShaderStage(lvk::ShaderStage stage) {
   switch (stage) {
   case lvk::ShaderStage::Stage_Vert:
     return GLSLANG_STAGE_VERTEX;
@@ -940,8 +936,6 @@ glslang_stage_t getGLSLangShaderStage(lvk::ShaderStage stage) {
   assert(false);
   return GLSLANG_STAGE_COUNT;
 }
-
-} // namespace
 
 lvk::Result lvk::compileShaderGlslang(lvk::ShaderStage stage,
                                       const char* code,
@@ -1137,7 +1131,7 @@ lvk::Result lvk::compileShaderSlang(slang::IGlobalSession*& slangGlobalSession,
     Slang::ComPtr<slang::IBlob> diagnosticBlob;
     slangModule = session->loadModuleFromSourceString("", "", code, diagnosticBlob.writeRef());
     if (diagnosticBlob) {
-      LLOGW("%s", static_cast<const char*>(diagnosticBlob->getBufferPointer()));
+      LLOGW("%s", (const char*)diagnosticBlob->getBufferPointer());
     }
     if (!slangModule) {
       return Result(Result::Code::RuntimeError, "slang::loadModuleFromSourceString() failed");
@@ -1195,7 +1189,7 @@ lvk::Result lvk::compileShaderSlang(slang::IGlobalSession*& slangGlobalSession,
     SlangResult result = session->createCompositeComponentType(
         componentTypes.getBuffer(), componentTypes.getCount(), composedProgram.writeRef(), diagnosticBlob.writeRef());
     if (diagnosticBlob) {
-      LLOGW("%s\n", static_cast<const char*>(diagnosticBlob->getBufferPointer()));
+      LLOGW("%s\n", (const char*)diagnosticBlob->getBufferPointer());
     }
     if (SLANG_FAILED(result)) {
       LVK_ASSERT_MSG(false, "slang::createCompositeComponentType() failed");
@@ -1209,7 +1203,7 @@ lvk::Result lvk::compileShaderSlang(slang::IGlobalSession*& slangGlobalSession,
     const int entryPointIndex = 0;
     const SlangResult result = composedProgram->getEntryPointCode(entryPointIndex, 0, spirvCode.writeRef(), diagnosticBlob.writeRef());
     if (diagnosticBlob) {
-      LLOGW("%s\n", static_cast<const char*>(diagnosticBlob->getBufferPointer()));
+      LLOGW("%s\n", (const char*)diagnosticBlob->getBufferPointer());
     }
     if (SLANG_FAILED(result)) {
       LVK_ASSERT_MSG(false, "slang::getEntryPointCode() failed");
@@ -1223,10 +1217,6 @@ lvk::Result lvk::compileShaderSlang(slang::IGlobalSession*& slangGlobalSession,
 
   return Result();
 #else
-  (void)slangGlobalSession;
-  (void)stage;
-  (void)code;
-  (void)entryPointName;
   LVK_ASSERT_MSG(false, "No Slang support available");
   return Result(Result::Code::RuntimeError, "No Slang support available");
 #endif // defined(LVK_WITH_SLANG) && LVK_WITH_SLANG
@@ -1237,8 +1227,6 @@ void lvk::destroySlangGlobalSession(slang::IGlobalSession* slangGlobalSession) {
   if (slangGlobalSession) {
     slangGlobalSession->release();
   }
-#else
-  (void)slangGlobalSession;
 #endif // defined(LVK_WITH_SLANG) && LVK_WITH_SLANG
 }
 
@@ -1498,7 +1486,7 @@ uint32_t lvk::getBytesPerPixel(VkFormat format) {
     return 16;
   default:;
   }
-  LVK_ASSERT_MSG(false, "VkFormat value not handled: %d", static_cast<int>(format));
+  LVK_ASSERT_MSG(false, "VkFormat value not handled: %d", (int)format);
   return 1;
 }
 
@@ -1551,7 +1539,7 @@ VkCompareOp lvk::compareOpToVkCompareOp(lvk::CompareOp func) {
   case lvk::CompareOp_AlwaysPass:
     return VK_COMPARE_OP_ALWAYS;
   }
-  LVK_ASSERT_MSG(false, "CompareFunction value not handled: %d", static_cast<int>(func));
+  LVK_ASSERT_MSG(false, "CompareFunction value not handled: %d", (int)func);
   return VK_COMPARE_OP_ALWAYS;
 }
 
@@ -1745,5 +1733,3 @@ const VkPhysicalDeviceVulkan12Properties& lvk::getVkPhysicalDeviceVulkan12Proper
 const VkPhysicalDeviceVulkan13Properties& lvk::getVkPhysicalDeviceVulkan13Properties(const IContext* ctx) {
   return static_cast<const VulkanContext*>(ctx)->vkPhysicalDeviceVulkan13Properties_;
 }
-
-// NOLINTEND(clang-diagnostic-switch-enum)

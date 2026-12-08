@@ -71,7 +71,7 @@ namespace slang {
 struct IGlobalSession;
 };
 
-using glslang_resource_t = struct glslang_resource_s;
+typedef struct glslang_resource_s glslang_resource_t;
 
 struct StageAccess {
   VkPipelineStageFlags2 stage = VK_PIPELINE_STAGE_2_NONE;

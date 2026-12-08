@@ -9,8 +9,6 @@
 
 #include "HelpersImGui.h"
 
-#include <cstring>
-
 #if !defined(LVK_IMGUI_EXTERNAL)
 #include "imgui/imgui.cpp"
 #include "imgui/imgui_draw.cpp"
@@ -46,13 +44,13 @@
 #endif // !defined(LVK_IMPLOT_EXTERNAL)
 #endif // LVK_WITH_IMPLOT
 
-#include <cmath>
+#include <math.h>
 
 #include <vector>
 
 namespace {
 
-const char* codeVS = R"(
+static const char* codeVS = R"(
 layout (location = 0) out vec4 out_color;
 layout (location = 1) out vec2 out_uv;
 
@@ -93,7 +91,7 @@ void main() {
   gl_Position = vec4(c * p.x - s * p.y, s * p.x + c * p.y, p.z, p.w);
 })";
 
-const char* codeFS = R"(
+static const char* codeFS = R"(
 layout (location = 0) in vec4 in_color;
 layout (location = 1) in vec2 in_uv;
 
@@ -120,17 +118,17 @@ void rotateRect(lvk::SurfaceTransform transform, uint32_t imageWidth, uint32_t i
   const float y0 = y;
   switch (transform) {
   case lvk::SurfaceTransform_Rotate90:
-    x = static_cast<float>(imageWidth) - y0 - h;
+    x = (float)imageWidth - y0 - h;
     y = x0;
     std::swap(w, h);
     break;
   case lvk::SurfaceTransform_Rotate180:
-    x = static_cast<float>(imageWidth) - x0 - w;
-    y = static_cast<float>(imageHeight) - y0 - h;
+    x = (float)imageWidth - x0 - w;
+    y = (float)imageHeight - y0 - h;
     break;
   case lvk::SurfaceTransform_Rotate270:
     x = y0;
-    y = static_cast<float>(imageHeight) - x0 - w;
+    y = (float)imageHeight - x0 - w;
     std::swap(w, h);
     break;
   default:
@@ -248,7 +246,7 @@ void ImGuiRenderer::updateFont(const char* defaultFontTTF, const void* fontData,
 
   ImFontConfig cfg = ImFontConfig();
   cfg.RasterizerMultiply = 1.5f;
-  cfg.SizePixels = std::ceil(fontSizePixels);
+  cfg.SizePixels = ceilf(fontSizePixels);
   cfg.PixelSnapH = true;
   cfg.OversampleH = 4;
   cfg.OversampleV = 4;
@@ -259,7 +257,7 @@ void ImGuiRenderer::updateFont(const char* defaultFontTTF, const void* fontData,
     font = io.Fonts->AddFontFromFileTTF(defaultFontTTF, cfg.SizePixels, &cfg);
   } else if (fontData && fontDataSize) {
     cfg.FontDataOwnedByAtlas = false;
-    font = io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(fontData), static_cast<int>(fontDataSize), cfg.SizePixels, &cfg);
+    font = io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(fontData), (int)fontDataSize, cfg.SizePixels, &cfg);
   } else {
     font = io.Fonts->AddFontDefault(&cfg);
   }
@@ -274,11 +272,13 @@ void ImGuiRenderer::beginFrame(const lvk::Framebuffer& desc) {
   io.IniFilename = nullptr;
 
   const lvk::Format colorFormat = ctx_.getFormat(desc.color[0].texture);
-  if (pipeline_.empty() || pipelineColorFormat_ != colorFormat) {
+  const lvk::Format depthFormat = desc.depthStencil.texture ? ctx_.getFormat(desc.depthStencil.texture) : lvk::Format_Invalid;
+  if (pipeline_.empty() || pipelineColorFormat_ != colorFormat || pipelineDepthFormat_ != depthFormat) {
     // ImGui writes only into the first color attachment; `VK_EXT_dynamic_rendering_unused_attachments` allows us to leave all the
     // other attachments out of the pipeline, so that it can be used with any framebuffer layout
     pipeline_ = createNewPipelineState(hasUnusedAttachments_ ? lvk::Framebuffer{.color = {{.texture = desc.color[0].texture}}} : desc);
     pipelineColorFormat_ = colorFormat;
+    pipelineDepthFormat_ = depthFormat;
   }
 #if LVK_WITH_GLFW || LVK_WITH_SDL3
   if (window_) {
@@ -293,8 +293,7 @@ void ImGuiRenderer::beginFrame(const lvk::Framebuffer& desc) {
   {
     const lvk::Dimensions dim = ctx_.getDimensions(desc.color[0].texture);
     const bool quarterTurn = lvk::isQuarterTurn(ctx_.getSwapchainSurfaceTransform());
-    io.DisplaySize = quarterTurn ? ImVec2(static_cast<float>(dim.height), static_cast<float>(dim.width))
-                                 : ImVec2(static_cast<float>(dim.width), static_cast<float>(dim.height));
+    io.DisplaySize = quarterTurn ? ImVec2((float)dim.height, (float)dim.width) : ImVec2((float)dim.width, (float)dim.height);
   }
   ImGui::NewFrame();
 }
@@ -322,12 +321,12 @@ void ImGuiRenderer::endFrame(lvk::ICommandBuffer& cmdBuffer) {
         pimpl_->textures_.emplace_back(ctx_.createTexture({
             .type = lvk::TextureType_2D,
             .format = lvk::Format_RGBA_UN8,
-            .dimensions = {.width = static_cast<uint32_t>(tex->Width), .height = static_cast<uint32_t>(tex->Height)},
+            .dimensions = {(uint32_t)tex->Width, (uint32_t)tex->Height},
             .usage = lvk::TextureUsageBits_Sampled,
             .data = tex->Pixels,
             .debugName = "ImGuiTexture",
         }));
-        tex->SetTexID(static_cast<ImTextureID>(pimpl_->textures_.back().index()));
+        tex->SetTexID((ImTextureID)pimpl_->textures_.back().index());
         tex->BackendUserData = pimpl_->textures_.back().handleAsVoid();
         tex->SetStatus(ImTextureStatus_OK);
         continue;
@@ -336,8 +335,8 @@ void ImGuiRenderer::endFrame(lvk::ICommandBuffer& cmdBuffer) {
         LVK_ASSERT(tex->BytesPerPixel == 4);
         ctx_.upload(TextureHandle(tex->BackendUserData),
                     TextureRangeDesc{
-                        .offset = {.x = tex->UpdateRect.x, .y = tex->UpdateRect.y, .z = 0},
-                        .dimensions = {.width = tex->UpdateRect.w, .height = tex->UpdateRect.h, .depth = 1},
+                        .offset = {tex->UpdateRect.x, tex->UpdateRect.y, 0},
+                        .dimensions = {tex->UpdateRect.w, tex->UpdateRect.h, 1},
                     },
                     tex->GetPixelsAt(tex->UpdateRect.x, tex->UpdateRect.y),
                     tex->Width);
@@ -415,11 +414,11 @@ void ImGuiRenderer::endFrame(lvk::ICommandBuffer& cmdBuffer) {
 
   // upload vertex/index buffers; a non-empty list of draw commands can still contain no vertices (e.g. only user callbacks)
   if (dd->TotalVtxCount) {
-    ImDrawVert* vtx = reinterpret_cast<ImDrawVert*>(ctx_.getMappedPtr(drawableData.vb_));
-    uint16_t* idx = reinterpret_cast<uint16_t*>(ctx_.getMappedPtr(drawableData.ib_));
+    ImDrawVert* vtx = (ImDrawVert*)ctx_.getMappedPtr(drawableData.vb_);
+    uint16_t* idx = (uint16_t*)ctx_.getMappedPtr(drawableData.ib_);
     for (const ImDrawList* cmdList : dd->CmdLists) {
-      std::memcpy(vtx, cmdList->VtxBuffer.Data, cmdList->VtxBuffer.Size * sizeof(ImDrawVert));
-      std::memcpy(idx, cmdList->IdxBuffer.Data, cmdList->IdxBuffer.Size * sizeof(ImDrawIdx));
+      memcpy(vtx, cmdList->VtxBuffer.Data, cmdList->VtxBuffer.Size * sizeof(ImDrawVert));
+      memcpy(idx, cmdList->IdxBuffer.Data, cmdList->IdxBuffer.Size * sizeof(ImDrawIdx));
       vtx += cmdList->VtxBuffer.Size;
       idx += cmdList->IdxBuffer.Size;
     }
@@ -476,18 +475,9 @@ void ImGuiRenderer::endFrame(lvk::ICommandBuffer& cmdBuffer) {
       float scissorY = clipMin.y;
       float scissorW = clipMax.x - clipMin.x;
       float scissorH = clipMax.y - clipMin.y;
-      rotateRect(surfaceTransform,
-                 static_cast<uint32_t>(image_width),
-                 static_cast<uint32_t>(image_height),
-                 scissorX,
-                 scissorY,
-                 scissorW,
-                 scissorH);
-      cmdBuffer.cmdBindScissorRect({static_cast<uint32_t>(scissorX),
-                                    static_cast<uint32_t>(scissorY),
-                                    static_cast<uint32_t>(scissorW),
-                                    static_cast<uint32_t>(scissorH)});
-      cmdBuffer.cmdDrawIndexed(cmd.ElemCount, 1u, idxOffset + cmd.IdxOffset, static_cast<int32_t>(vtxOffset + cmd.VtxOffset));
+      rotateRect(surfaceTransform, uint32_t(image_width), uint32_t(image_height), scissorX, scissorY, scissorW, scissorH);
+      cmdBuffer.cmdBindScissorRect({uint32_t(scissorX), uint32_t(scissorY), uint32_t(scissorW), uint32_t(scissorH)});
+      cmdBuffer.cmdDrawIndexed(cmd.ElemCount, 1u, idxOffset + cmd.IdxOffset, int32_t(vtxOffset + cmd.VtxOffset));
     }
     idxOffset += cmdList->IdxBuffer.Size;
     vtxOffset += cmdList->VtxBuffer.Size;

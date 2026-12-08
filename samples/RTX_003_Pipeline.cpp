@@ -636,7 +636,6 @@ void main() {
 
 lvk::IContext* ctx_ = nullptr;
 
-namespace {
 struct {
   lvk::Holder<lvk::ShaderModuleHandle> smFullscreenVert_;
   lvk::Holder<lvk::ShaderModuleHandle> smFullscreenFrag_;
@@ -659,9 +658,7 @@ struct {
 struct UniformsPerFrame {
   mat4 viewInverse;
   mat4 projInverse;
-};
-
-} // namespace
+} perFrame_;
 
 void createPipelines();
 
@@ -707,7 +704,7 @@ bool initModel(VulkanApp& app) {
       .data = &transformMatrix,
   });
 
-  const uint32_t totalPrimitiveCount = static_cast<uint32_t>(indexData_.size()) / 3;
+  const auto totalPrimitiveCount = (uint32_t)indexData_.size() / 3;
   lvk::AccelStructDesc blasDesc{
       .type = lvk::AccelStructType_BLAS,
       .geometryType = lvk::AccelStructGeomType_Triangles,
@@ -715,7 +712,7 @@ bool initModel(VulkanApp& app) {
       .vertexFormat = lvk::VertexFormat_Float3,
       .vertexBuffer = res.vb0_,
       .vertexStride = sizeof(VertexData),
-      .numVertices = static_cast<uint32_t>(vertexData_.size()),
+      .numVertices = (uint32_t)vertexData_.size(),
       .indexFormat = lvk::IndexFormat_UI32,
       .indexBuffer = res.ib0_,
       .transformBuffer = transformBuffer,
@@ -731,8 +728,8 @@ bool initModel(VulkanApp& app) {
 
   // Calculate number of BLAS
   const uint32_t requiredBlasCount = [&blasSizes, maxStorageBufferSize]() {
-    const uint32_t count1 = static_cast<uint32_t>(blasSizes.buildScratchSize / maxStorageBufferSize);
-    const uint32_t count2 = static_cast<uint32_t>(blasSizes.accelerationStructureSize / maxStorageBufferSize);
+    const uint32_t count1 = blasSizes.buildScratchSize / maxStorageBufferSize;
+    const uint32_t count2 = blasSizes.accelerationStructureSize / maxStorageBufferSize;
     return 1 + (count1 > count2 ? count1 : count2);
   }();
   blasDesc.buildRange.primitiveCount = totalPrimitiveCount / requiredBlasCount;
@@ -745,14 +742,14 @@ bool initModel(VulkanApp& app) {
 
   std::vector<lvk::AccelStructInstance> instances;
   instances.reserve(requiredBlasCount);
-  const uint32_t primitiveCount = blasDesc.buildRange.primitiveCount;
-  for (int i = 0; i < totalPrimitiveCount; i += static_cast<int>(primitiveCount)) {
-    const int rest = static_cast<int>(totalPrimitiveCount) - i;
-    blasDesc.buildRange.primitiveOffset = static_cast<uint32_t>(i) * 3 * sizeof(uint32_t);
+  const auto primitiveCount = blasDesc.buildRange.primitiveCount;
+  for (int i = 0; i < totalPrimitiveCount; i += (int)primitiveCount) {
+    const auto rest = (int)totalPrimitiveCount - i;
+    blasDesc.buildRange.primitiveOffset = (uint32_t)i * 3 * sizeof(uint32_t);
     blasDesc.buildRange.primitiveCount = (primitiveCount < rest) ? primitiveCount : rest;
     res.BLAS_.emplace_back(ctx_->createAccelerationStructure(blasDesc));
     instances.emplace_back(lvk::AccelStructInstance{
-        .transform = reinterpret_cast<const lvk::mat3x4&>(transform),
+        .transform = (const lvk::mat3x4&)transform,
         .instanceCustomIndex = 0,
         .mask = 0xff,
         .instanceShaderBindingTableRecordOffset = 0,
@@ -774,7 +771,7 @@ bool initModel(VulkanApp& app) {
       .type = lvk::AccelStructType_TLAS,
       .geometryType = lvk::AccelStructGeomType_Instances,
       .instancesBuffer = res.sbInstances_,
-      .buildRange = {.primitiveCount = static_cast<uint32_t>(instances.size())},
+      .buildRange = {.primitiveCount = (uint32_t)instances.size()},
       .buildFlags = lvk::AccelStructBuildFlagBits_PreferFastTrace,
   });
 
@@ -807,7 +804,7 @@ VULKAN_APP_MAIN {
   res.rayTracingOutputImage_ = ctx_->createTexture(lvk::TextureDesc{
       .type = lvk::TextureType_2D,
       .format = lvk::Format_BGRA_UN8,
-      .dimensions = {static_cast<uint32_t>(app.width_), static_cast<uint32_t>(app.height_)},
+      .dimensions = {(uint32_t)app.width_, (uint32_t)app.height_},
       .usage = lvk::TextureUsageBits_Sampled | lvk::TextureUsageBits_Storage,
       .debugName = "Ray-Tracing Output Image",
   });
@@ -852,7 +849,7 @@ VULKAN_APP_MAIN {
     VULKAN_APP_EXIT();
   }
 
-  app.run([&](ldr::Span<const RenderView> views, float /*deltaSeconds*/) {
+  app.run([&](ldr::Span<const RenderView> views, float deltaSeconds) {
     LVK_PROFILER_FUNCTION();
 
     const uint32_t width = views[0].scissorRect.width;
@@ -862,7 +859,7 @@ VULKAN_APP_MAIN {
 
     processLoadedMaterialTextures(buffer, res.sbMaterials_);
 
-    const float fovY = static_cast<float>(45.0f * (M_PI / 180.0f));
+    const float fovY = float(45.0f * (M_PI / 180.0f));
 
     buffer.cmdUpdateBuffer(res.ubPerFrame_,
                            UniformsPerFrame{
@@ -892,7 +889,7 @@ VULKAN_APP_MAIN {
           .tlas = res.TLAS_.index(),
           .enableShadows = enableShadows_ ? 1u : 0u,
           // the angle subtended by one pixel (Ray Tracing Gems, chapter 20)
-          .pixelSpreadAngle = enableRayCones_ ? atanf(2.0f * tanf(0.5f * fovY) / static_cast<float>(height)) : 0.0f,
+          .pixelSpreadAngle = enableRayCones_ ? atanf(2.0f * tanf(0.5f * fovY) / float(height)) : 0.0f,
       };
 
       buffer.cmdBindRayTracingPipeline(res.rayTracingPipeline_);
