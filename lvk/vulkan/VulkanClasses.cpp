@@ -5687,8 +5687,9 @@ lvk::Holder<lvk::TextureHandle> lvk::VulkanContext::createTexture(const TextureD
   if (desc.data) {
     LVK_ASSERT(desc.type == TextureType_2D || desc.type == TextureType_Cube);
     LVK_ASSERT(desc.dataNumMipLevels <= desc.numMipLevels);
-    const uint32_t numLayers = desc.type == TextureType_Cube ? 6 : 1;
-    Result res = upload(handle, {.dimensions = desc.dimensions, .numLayers = numLayers, .numMipLevels = desc.dataNumMipLevels}, desc.data);
+    const uint32_t numUploadLayers = desc.type == TextureType_Cube ? 6 : 1;
+    Result res =
+        upload(handle, {.dimensions = desc.dimensions, .numLayers = numUploadLayers, .numMipLevels = desc.dataNumMipLevels}, desc.data);
     if (!res.isOk()) {
       Result::setResult(outResult, res);
       return {};
@@ -8079,7 +8080,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
 
   // debug messenger
   if (hasDebugUtils) {
-    const VkDebugUtilsMessengerCreateInfoEXT ci = {
+    const VkDebugUtilsMessengerCreateInfoEXT messengerCi = {
         .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
         .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT |
                            VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
@@ -8088,7 +8089,7 @@ lvk::Result lvk::VulkanContext::createInstance() {
         .pfnUserCallback = &vulkanDebugCallback,
         .pUserData = this,
     };
-    VK_ASSERT(vkCreateDebugUtilsMessengerEXT(vkInstance_, &ci, nullptr, &vkDebugUtilsMessenger_));
+    VK_ASSERT(vkCreateDebugUtilsMessengerEXT(vkInstance_, &messengerCi, nullptr, &vkDebugUtilsMessenger_));
   }
 
   LLOGL("%s layer version: %u.%u.%u\n",
@@ -9289,14 +9290,14 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
 
   // create Vulkan pipeline cache
   {
-    const VkPipelineCacheCreateInfo ci = {
+    const VkPipelineCacheCreateInfo pipelineCacheCi = {
         VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
         nullptr,
         VkPipelineCacheCreateFlags(0),
         config_.pipelineCacheDataSize,
         config_.pipelineCacheData,
     };
-    vkCreatePipelineCache(vkDevice_, &ci, nullptr, &pipelineCache_);
+    vkCreatePipelineCache(vkDevice_, &pipelineCacheCi, nullptr, &pipelineCache_);
   }
 
   if (LVK_VULKAN_USE_VMA) {
