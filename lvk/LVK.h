@@ -1617,6 +1617,10 @@ struct ContextConfig {
   // VK_KHR_fragment_shading_rate is mutually exclusive with VK_EXT_fragment_density_map. When the device supports FSR, requesting it here
   // disables FDM (otherwise fragment density map is enabled as usual)
   bool enableFragmentShadingRate = false;
+  // VK_KHR_video_decode_queue: how many queues to create on the video decode queue family, clamped to what the family has (0 = none).
+  // Queues can only be created with the device, so this has to be decided up front. LVK enables VK_KHR_video_queue and
+  // VK_KHR_video_decode_queue; codec extensions (e.g. VK_KHR_video_decode_h265) go into `extensionsDevice`
+  uint32_t numVideoDecodeQueues = 0;
 
   uint64_t maxStagingBufferSize = 128ull * 1024ull * 1024ull; // a reasonable default
 

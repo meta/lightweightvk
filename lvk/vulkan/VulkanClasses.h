@@ -28,6 +28,12 @@ struct DeviceQueues final {
 
   VkQueue graphicsQueue = VK_NULL_HANDLE;
   VkQueue computeQueue = VK_NULL_HANDLE;
+
+  // see ContextConfig::numVideoDecodeQueues; LVK records nothing on these, so the application owns their synchronization
+  static constexpr uint32_t kMaxVideoDecodeQueues = 8;
+  uint32_t videoDecodeQueueFamilyIndex = INVALID;
+  uint32_t numVideoDecodeQueues = 0;
+  VkQueue videoDecodeQueues[kMaxVideoDecodeQueues] = {};
 };
 
 struct VulkanBuffer final {

@@ -8629,23 +8629,64 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
     return Result(Result::Code::RuntimeError, "VK_QUEUE_COMPUTE_BIT is not supported");
   }
 
-  const float queuePriority = 1.0f;
+  float queuePriorities[1 + DeviceQueues::kMaxVideoDecodeQueues] = {};
+  for (float& p : queuePriorities) {
+    p = 1.0f;
+  }
 
-  const VkDeviceQueueCreateInfo ciQueue[2] = {
-      {
-          .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-          .queueFamilyIndex = deviceQueues_.graphicsQueueFamilyIndex,
-          .queueCount = 1,
-          .pQueuePriorities = &queuePriority,
-      },
-      {
-          .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-          .queueFamilyIndex = deviceQueues_.computeQueueFamilyIndex,
-          .queueCount = 1,
-          .pQueuePriorities = &queuePriority,
-      },
+  // vkCreateDevice() rejects a queue family listed twice, so queues of a family shared by several roles are appended to one entry
+  VkDeviceQueueCreateInfo ciQueue[3] = {};
+  uint32_t numQueues = 0;
+  // returns the index of the first added queue within its family
+  auto addQueues = [&ciQueue, &numQueues, &queuePriorities](uint32_t familyIndex, uint32_t count) -> uint32_t {
+    for (uint32_t i = 0; i != numQueues; i++) {
+      if (ciQueue[i].queueFamilyIndex == familyIndex) {
+        const uint32_t first = ciQueue[i].queueCount;
+        ciQueue[i].queueCount += count;
+        return first;
+      }
+    }
+    ciQueue[numQueues++] = VkDeviceQueueCreateInfo{
+        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+        .queueFamilyIndex = familyIndex,
+        .queueCount = count,
+        .pQueuePriorities = queuePriorities,
+    };
+    return 0;
   };
-  const uint32_t numQueues = ciQueue[0].queueFamilyIndex == ciQueue[1].queueFamilyIndex ? 1 : 2;
+  addQueues(deviceQueues_.graphicsQueueFamilyIndex, 1);
+  if (deviceQueues_.computeQueueFamilyIndex != deviceQueues_.graphicsQueueFamilyIndex) {
+    addQueues(deviceQueues_.computeQueueFamilyIndex, 1);
+  }
+
+  uint32_t firstVideoDecodeQueue = 0;
+  if (config_.numVideoDecodeQueues) {
+    const uint32_t familyIndex = lvk::findQueueFamilyIndex(vkPhysicalDevice_, VK_QUEUE_VIDEO_DECODE_BIT_KHR);
+    if (familyIndex == DeviceQueues::INVALID) {
+      LLOGW("VK_QUEUE_VIDEO_DECODE_BIT_KHR is not supported\n");
+    } else {
+      uint32_t numFamilies = 0;
+      vkGetPhysicalDeviceQueueFamilyProperties(vkPhysicalDevice_, &numFamilies, nullptr);
+      std::vector<VkQueueFamilyProperties> families(numFamilies);
+      vkGetPhysicalDeviceQueueFamilyProperties(vkPhysicalDevice_, &numFamilies, families.data());
+      uint32_t numTaken = 0;
+      for (uint32_t i = 0; i != numQueues; i++) {
+        if (ciQueue[i].queueFamilyIndex == familyIndex) {
+          numTaken = ciQueue[i].queueCount;
+        }
+      }
+      const uint32_t numAvailable = families[familyIndex].queueCount - numTaken;
+      const uint32_t count = std::min(std::min(config_.numVideoDecodeQueues, numAvailable), DeviceQueues::kMaxVideoDecodeQueues);
+      if (count) {
+        deviceQueues_.videoDecodeQueueFamilyIndex = familyIndex;
+        deviceQueues_.numVideoDecodeQueues = count;
+        firstVideoDecodeQueue = addQueues(familyIndex, count);
+      }
+      if (count < config_.numVideoDecodeQueues) {
+        LLOGW("Requested %u video decode queues, created %u\n", config_.numVideoDecodeQueues, count);
+      }
+    }
+  }
 
   enabledDeviceExtensionNames_ = {
       VK_KHR_SWAPCHAIN_EXTENSION_NAME,
@@ -8934,6 +8975,17 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
       createInfoNext = features;
     }
   };
+
+  if (deviceQueues_.numVideoDecodeQueues) {
+    for (const char* name : {VK_KHR_VIDEO_QUEUE_EXTENSION_NAME, VK_KHR_VIDEO_DECODE_QUEUE_EXTENSION_NAME}) {
+      const bool isRequested = std::any_of(enabledDeviceExtensionNames_.begin(),
+                                           enabledDeviceExtensionNames_.end(),
+                                           [name](const char* ext) { return strcmp(ext, name) == 0; });
+      if (!isRequested) {
+        addExtension(name);
+      }
+    }
+  }
 
   if (config_.vulkanVersion < VulkanVersion_1_4) {
     addExtension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME, nullptr);
@@ -9276,6 +9328,9 @@ lvk::Result lvk::VulkanContext::initContext(const HWDeviceDesc& desc) {
 
   vkGetDeviceQueue(vkDevice_, deviceQueues_.graphicsQueueFamilyIndex, 0, &deviceQueues_.graphicsQueue);
   vkGetDeviceQueue(vkDevice_, deviceQueues_.computeQueueFamilyIndex, 0, &deviceQueues_.computeQueue);
+  for (uint32_t i = 0; i != deviceQueues_.numVideoDecodeQueues; i++) {
+    vkGetDeviceQueue(vkDevice_, deviceQueues_.videoDecodeQueueFamilyIndex, firstVideoDecodeQueue + i, &deviceQueues_.videoDecodeQueues[i]);
+  }
 
   VK_ASSERT(lvk::setDebugObjectName(vkDevice_, VK_OBJECT_TYPE_DEVICE, (uint64_t)vkDevice_, "Device: VulkanContext::vkDevice_"));
 
